@@ -48,7 +48,7 @@ dotnet test Vairas.VehicleManagement.slnx        # Docker required for PostgreSQ
 ./scripts/verify.ps1 -SkipIntegration            # unit tests with the coverage gate
 ```
 
-API exports: `api/`. Extended notes, validation reports and evidence: `../../Documentation/Backend/Vairas.VehicleManagement/`.
+API exports: `api/`. Extended notes, validation reports and evidence: `../../Documentation/Communication/Api/vehicle-management.openapi.yaml` (published contract) and `../../Documentation/Database/vehicle-management/` (database).
 
 ## Tests and coverage
 
