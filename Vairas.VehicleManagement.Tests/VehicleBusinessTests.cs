@@ -199,6 +199,53 @@ public sealed class VehicleBusinessTests
         Assert.That(Operation(restart.OperationId).Status, Is.EqualTo(SagaStatus.NeedsRecovery)); Assert.That(Vehicle(id).Status, Is.EqualTo(VehicleStatus.Active));
         gate.Unavailable = false; await Finish(restart.OperationId); Assert.That(Operation(restart.OperationId).Status, Is.EqualTo(SagaStatus.Completed));
     }
+    [Test] public async Task Deactivation_refused_after_the_block_gives_the_block_back_and_ends_rejected()
+    {
+        var id = (await Create()).Resource.VehicleId; var start = await Change(id, StateChangeType.Reactivate); await Finish(start.OperationId);
+        var stop = await Change(id, StateChangeType.Deactivate, "deactivate-key");
+        await processor.ProcessAsync(new(school, stop.OperationId), default); await processor.ProcessAsync(new(school, stop.OperationId), default);
+        Assert.That(Operation(stop.OperationId).Status, Is.EqualTo(SagaStatus.SchedulingBlocked));
+        // The administrator is deactivated between the block and the vehicle change: no retry can succeed.
+        users.Inactive.Add(admin); await Finish(stop.OperationId);
+        Assert.That(Operation(stop.OperationId).Status, Is.EqualTo(SagaStatus.Rejected)); Assert.That(Operation(stop.OperationId).ErrorCode, Is.EqualTo("ACCESS_DENIED"));
+        Assert.That(Vehicle(id).Status, Is.EqualTo(VehicleStatus.Active)); Assert.That(gate.ReleaseReasons, Is.EqualTo(new[] { "CompensateFailedTransition" }));
+        Assert.That(gate.Outcomes[stop.OperationId].Status, Is.EqualTo("Released"));
+        Assert.That(await processor.ProcessAsync(new(school, stop.OperationId), default), Is.False);
+        // The vehicle is usable again: a later deactivation by an active administrator completes.
+        users.Inactive.Clear(); var again = await Change(id, StateChangeType.Deactivate, "deactivate-key-2"); await Finish(again.OperationId);
+        Assert.That(Operation(again.OperationId).Status, Is.EqualTo(SagaStatus.Completed)); Assert.That(Vehicle(id).Status, Is.EqualTo(VehicleStatus.Inactive));
+    }
+    [Test] public async Task Interrupted_compensation_is_retried_and_keeps_the_original_reason()
+    {
+        var id = (await Create()).Resource.VehicleId; var start = await Change(id, StateChangeType.Reactivate); await Finish(start.OperationId);
+        var stop = await Change(id, StateChangeType.Deactivate, "deactivate-key");
+        await processor.ProcessAsync(new(school, stop.OperationId), default); await processor.ProcessAsync(new(school, stop.OperationId), default);
+        authority.Allowed = false; clock.Now = clock.Now.AddSeconds(310); await processor.ProcessAsync(new(school, stop.OperationId), default);
+        clock.Now = clock.Now.AddSeconds(310); await processor.ProcessAsync(new(school, stop.OperationId), default);
+        Assert.That(Operation(stop.OperationId).Status, Is.EqualTo(SagaStatus.ReleasingBlock)); Assert.That(gate.Releases, Is.Zero);
+        gate.Unavailable = true; clock.Now = clock.Now.AddSeconds(310); await processor.ProcessAsync(new(school, stop.OperationId), default);
+        Assert.That(Operation(stop.OperationId).Status, Is.EqualTo(SagaStatus.NeedsRecovery)); Assert.That(Operation(stop.OperationId).ErrorCode, Is.EqualTo("ACCESS_DENIED"));
+        gate.Unavailable = false; await Finish(stop.OperationId);
+        Assert.That(Operation(stop.OperationId).Status, Is.EqualTo(SagaStatus.Rejected)); Assert.That(gate.Releases, Is.EqualTo(1));
+        Assert.That(Vehicle(id).Status, Is.EqualTo(VehicleStatus.Active));
+    }
+    [Test] public async Task Reactivation_refused_for_good_is_rejected_and_keeps_the_inactive_vehicle_blocked()
+    {
+        var id = (await Create()).Resource.VehicleId; var start = await Change(id, StateChangeType.Reactivate); await Finish(start.OperationId);
+        var stop = await Change(id, StateChangeType.Deactivate, "deactivate-key"); await Finish(stop.OperationId);
+        var restart = await Change(id, StateChangeType.Reactivate, "reactivate-key"); authority.Allowed = false; await Finish(restart.OperationId);
+        Assert.That(Operation(restart.OperationId).Status, Is.EqualTo(SagaStatus.Rejected)); Assert.That(Vehicle(id).Status, Is.EqualTo(VehicleStatus.Inactive));
+        Assert.That(gate.Releases, Is.Zero); Assert.That(gate.Outcomes[stop.OperationId].Status, Is.EqualTo("Active"));
+    }
+    [Test] public async Task Edits_of_an_inactive_vehicle_verify_the_block_inside_the_vehicle_school()
+    {
+        var id = (await Create()).Resource.VehicleId; var start = await Change(id, StateChangeType.Reactivate); await Finish(start.OperationId);
+        var stop = await Change(id, StateChangeType.Deactivate, "deactivate-key"); await Finish(stop.OperationId);
+        // Scheduling answers only inside the owning school; a lookup without it finds nothing.
+        Assert.That(await gate.OutcomeAsync(Guid.Empty, stop.OperationId, default), Is.Null);
+        var changed = await service.CategoriesAsync(school, id, "category-key-09", new(Vehicle(id).Revision, ["BE"]), Actor, default);
+        Assert.That(changed.Resource.Categories, Is.EquivalentTo(new[] { "BE" }));
+    }
     [Test] public async Task Invalid_transitions_and_stale_or_foreign_authority_are_rejected()
     {
         var id = (await Create()).Resource.VehicleId;

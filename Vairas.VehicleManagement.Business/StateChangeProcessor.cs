@@ -82,7 +82,7 @@ public sealed class StateChangeProcessor(IVehicleStore store, ISchedulingGate ga
         if (row.Status != SagaStatus.NeedsRecovery)
         {
             row.NextAttemptAt = now;
-            if (row.Status != SagaStatus.Rejected)
+            if (row.Status != SagaStatus.Rejected && !Compensating(row))
                 row.ErrorCode = null;
         }
 
@@ -159,14 +159,31 @@ public sealed class StateChangeProcessor(IVehicleStore store, ISchedulingGate ga
         await Apply(item, token, work, validUntil, ct);
     }
 
+    /// <summary>A deactivation only reaches the release step to undo its own block after the vehicle change failed for good.</summary>
+    private static bool Compensating(StateChangeOperation row) => row.OperationType == StateChangeType.Deactivate && row.Status == SagaStatus.ReleasingBlock;
+
     private async Task ReleaseSchedulingBlockAsync(StateChangeOperation work, WorkItem item, Guid token, CancellationToken ct)
     {
         if (work.BlockId is not Guid blockId || work.BlockOperationId is not Guid blockOperation)
             throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
-        var release = await gate.ReleaseAsync(work.SchoolId, blockId, blockOperation, work.ReleaseOperationId, ct);
+        var compensating = work.OperationType == StateChangeType.Deactivate;
+        if (compensating)
+        {
+            // The block is released only while the vehicle is verifiably still active; an applied deactivation keeps it.
+            Vehicle vehicle;
+            await using (var s = await store.OpenAsync(item.SchoolId, false, ct))
+                vehicle = await s.FindAsync<Vehicle>(x => x.SchoolId == item.SchoolId && x.VehicleId == work.VehicleId, ct) ?? throw VehicleErrors.Missing();
+            if (vehicle.Status != VehicleStatus.Active)
+            {
+                await Save(item, token, (row, _, _) => { row.Status = SagaStatus.Completed; row.ErrorCode = null; }, ct);
+                return;
+            }
+        }
+
+        var release = await gate.ReleaseAsync(work.SchoolId, blockId, blockOperation, work.ReleaseOperationId, compensating ? "CompensateFailedTransition" : "Reactivated", ct);
         if (release.Status != "Released" || release.BlockId != blockId || release.VehicleId != work.VehicleId || release.OperationId != work.ReleaseOperationId)
             throw VehicleErrors.Dependency("BLOCK_RELEASE_UNCERTAIN");
-        await Save(item, token, (row, _, _) => row.Status = SagaStatus.Completed, ct);
+        await Save(item, token, (row, _, _) => row.Status = compensating ? SagaStatus.Rejected : SagaStatus.Completed, ct);
     }
 
     private async Task HandleFailureAsync(StateChangeOperation work, WorkItem item, Guid token, SagaStatus step, Exception e, CancellationToken ct)
@@ -174,11 +191,16 @@ public sealed class StateChangeProcessor(IVehicleStore store, ISchedulingGate ga
         var code = e is BusinessException ve ? ve.Code : "DEPENDENCY_UNAVAILABLE";
         await Save(item, token, (row, _, now) =>
         {
-            // Rejection is only safe before a remote block may have been applied.
-            var safeReject = work.OperationType == StateChangeType.Reactivate && work.BlockId is null && step == SagaStatus.ApplyingVehicleState && e is ForbiddenException or UnprocessableEntityException;
-            row.Status = safeReject ? SagaStatus.Rejected : SagaStatus.NeedsRecovery;
-            row.ResumeStatus = step;
-            row.ErrorCode = code;
+            // A refusal that no retry can change (the actor lost the right, the transition is invalid) ends the operation.
+            // Nothing was changed yet at this step: a reactivation is simply rejected and keeps the block of the inactive
+            // vehicle, while a deactivation first gives back the block it acquired (ADR-007, CompensateFailedTransition).
+            var final = step == SagaStatus.ApplyingVehicleState && e is ForbiddenException or UnprocessableEntityException;
+            var compensate = final && work.OperationType == StateChangeType.Deactivate && work.BlockId.HasValue;
+            row.Status = compensate ? SagaStatus.ReleasingBlock : final ? SagaStatus.Rejected : SagaStatus.NeedsRecovery;
+            row.ResumeStatus = compensate ? SagaStatus.ReleasingBlock : step;
+            // An interrupted compensation keeps the reason the deactivation failed for.
+            if (!(step == SagaStatus.ReleasingBlock && work.OperationType == StateChangeType.Deactivate))
+                row.ErrorCode = code;
             row.NextAttemptAt = now.AddSeconds(Math.Min(300, Math.Pow(2, Math.Min(row.Attempts, 8))) + Random.Shared.Next(0, 5));
         }, ct);
         VehicleTelemetry.RecoveryAttempts.Add(1, new KeyValuePair<string, object?>("code", code));

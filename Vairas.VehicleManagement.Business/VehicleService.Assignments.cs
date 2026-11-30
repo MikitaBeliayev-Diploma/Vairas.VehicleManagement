@@ -26,7 +26,7 @@ public sealed partial class VehicleService
         {
             if (last.OperationType != StateChangeType.Deactivate || last.BlockId is null)
                 throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
-            var outcome = await gate.OutcomeAsync(last.OperationId, ct);
+            var outcome = await gate.OutcomeAsync(school, last.OperationId, ct);
             if (outcome?.Status != "Active" || outcome.OperationId != last.OperationId || outcome.VehicleId != vehicle || outcome.BlockId != last.BlockId)
                 throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
         }
