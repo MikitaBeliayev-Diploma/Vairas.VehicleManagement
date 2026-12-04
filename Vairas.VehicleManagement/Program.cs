@@ -33,6 +33,8 @@ app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages(status => status.HttpContext.WriteProblemAsync(status.HttpContext.Response.StatusCode, "HTTP_ERROR", "The request could not be completed."));
 app.UseAuthentication();
+// A token delegated to the assistant may only read the school's vehicle list (ReadPreviewV1, get_school_resources).
+app.Use((http, next) => Vairas.Delegation.ReadPreviewDelegation.EnforceAsync(http, next, "vehicle-management"));
 app.UseAuthorization();
 app.MapControllers();
 app.MapServiceHealthChecks();
