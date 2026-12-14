@@ -1,4 +1,4 @@
-namespace Vairas.VehicleManagement.Tests;
+namespace Vairas.VehicleManagement.Tests.Infrastructure;
 
 public sealed class ServerLogWriter(string category, ConcurrentQueue<string> entries) : ILogger
 {

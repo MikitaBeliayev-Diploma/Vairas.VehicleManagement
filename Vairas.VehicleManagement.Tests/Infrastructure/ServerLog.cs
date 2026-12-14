@@ -1,4 +1,4 @@
-namespace Vairas.VehicleManagement.Tests;
+namespace Vairas.VehicleManagement.Tests.Infrastructure;
 
 /// <summary>
 /// Keeps the warnings and errors the service under test logged. A failed test prints them, so the reason for an

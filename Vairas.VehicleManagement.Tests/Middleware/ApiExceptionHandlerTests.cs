@@ -1,7 +1,7 @@
-namespace Vairas.VehicleManagement.Tests;
+namespace Vairas.VehicleManagement.Tests.Middleware;
 
 [TestFixture, Category("Unit")]
-public sealed class ExceptionHandlingTests
+public sealed class ApiExceptionHandlerTests
 {
     private static async Task<(int Status, string Body)> Handle(
         Exception exception,
@@ -31,7 +31,9 @@ public sealed class ExceptionHandlingTests
         Assert.That(problem.RootElement.GetProperty("title").GetString(), Is.EqualTo(item.Exception.Message));
     }
 
-    private static IEnumerable<(VairasBaseException, int, string)> Categories() =>
+    private static IEnumerable<(VairasBaseException, int, string)> Categories()
+    {
+        return
         [
             (new BadRequestException(), 400, "VALIDATION_FAILED"),
             (new UnauthorizedException(ErrorMessages.SessionInvalid), 401, "AUTHENTICATION_REQUIRED"),
@@ -41,6 +43,7 @@ public sealed class ExceptionHandlingTests
             (new UnprocessableEntityException(ErrorMessages.InvalidStateTransition), 422, "BUSINESS_RULE_REJECTED"),
             (new ServiceUnavailableException(ErrorMessages.BlockNotVerified), 503, "DEPENDENCY_UNAVAILABLE"),
         ];
+    }
 
     [Test]
     public async Task Unexpected_failures_are_a_generic_500_without_internal_details()
