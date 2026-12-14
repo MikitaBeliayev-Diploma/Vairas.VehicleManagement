@@ -28,7 +28,7 @@ public sealed class VehicleActorFactory(IDependencyTransport transport, IOptions
         if (!raw.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedException("INVALID_IDENTITY");
         // A token delegated to the assistant is bound to another audience, so the profile is resolved by identity and session.
-        var profile = Vairas.Delegation.ReadPreviewDelegation.Marked(user)
+        var profile = Vairas.VehicleManagement.Security.Delegation.ReadPreviewDelegation.Marked(user)
             ? await transport.SendAsync<SelfProfile>(options.UserManagementBaseUrl, "internal/v1/profiles/assistant-actor", new { identityId = identity, sessionId = sid }, ct)
             : await transport.SendAsync<SelfProfile>(options.UserManagementBaseUrl, "api/v1/users/me", null, ct, raw[7..]);
         if (profile.UserId == Guid.Empty || profile.Status != "Active")
