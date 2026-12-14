@@ -31,6 +31,8 @@ public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey 
             services.AddSingleton<IUserProfiles>(environment.Users);
             services.RemoveAll<ISchedulingGate>();
             services.AddSingleton<ISchedulingGate>(environment.Gate);
+            services.RemoveAll<IEventPublisher>();
+            services.AddSingleton<IEventPublisher>(environment.Publisher);
             services.RemoveAll<IVehicleActorFactory>();
             services.AddSingleton<IVehicleActorFactory>(new ActorFactory(environment));
             foreach (var scheme in new[] { "User", "Workload" })
