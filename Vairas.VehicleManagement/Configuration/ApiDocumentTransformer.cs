@@ -1,10 +1,10 @@
-﻿using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
 {
+    private const string UserSecurityScheme = "bearerAuth";
+    private const string WorkloadSecurityScheme = "workloadBearer";
+
     public Task TransformAsync(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext context,
@@ -18,13 +18,13 @@ public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
         document.Components ??= new();
         document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
         {
-            ["bearerAuth"] = new OpenApiSecurityScheme
+            [UserSecurityScheme] = new OpenApiSecurityScheme
             {
                 Type = SecuritySchemeType.Http,
                 Scheme = "bearer",
                 BearerFormat = "JWT",
             },
-            ["workloadBearer"] = new OpenApiSecurityScheme
+            [WorkloadSecurityScheme] = new OpenApiSecurityScheme
             {
                 Type = SecuritySchemeType.Http,
                 Scheme = "bearer",
@@ -43,8 +43,8 @@ public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
                         [
                             new OpenApiSecuritySchemeReference(
                                 path.StartsWith("/internal/", StringComparison.Ordinal)
-                                    ? "workloadBearer"
-                                    : "bearerAuth",
+                                    ? WorkloadSecurityScheme
+                                    : UserSecurityScheme,
                                 document
                             )
                         ] = [],
@@ -54,7 +54,7 @@ public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
                 {
                     if (parameter is OpenApiParameter p)
                     {
-                        if (p.Name == "Idempotency-Key")
+                        if (p.Name == ApiConstants.IdempotencyKeyHeader)
                         {
                             p.Required = true;
                             p.Description =
@@ -78,7 +78,7 @@ public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
                                 "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
                             Content = new Dictionary<string, OpenApiMediaType>
                             {
-                                ["application/problem+json"] = new()
+                                [ApiConstants.ProblemContentType] = new()
                                 {
                                     Schema = new OpenApiSchema { Type = JsonSchemaType.Object },
                                 },

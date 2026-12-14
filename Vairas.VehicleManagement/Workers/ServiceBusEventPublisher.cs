@@ -1,6 +1,8 @@
 namespace Vairas.VehicleManagement.Workers;
 
-public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings) : IEventPublisher, IAsyncDisposable
+public sealed class ServiceBusEventPublisher(IOptions<WorkerOptions> optionsSettings)
+    : IEventPublisher,
+        IAsyncDisposable
 {
     private readonly WorkerOptions options = optionsSettings.Value;
     private ServiceBusClient? client;
@@ -17,6 +19,7 @@ public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings)
             throw new ServiceUnavailableException(ErrorMessages.BrokerNotConfigured);
         }
 
+        // The connection is opened by the first message, so a service without a broker still starts.
         client ??= string.IsNullOrWhiteSpace(options.ConnectionString)
             ? new ServiceBusClient(
                 options.ServiceBusNamespace,

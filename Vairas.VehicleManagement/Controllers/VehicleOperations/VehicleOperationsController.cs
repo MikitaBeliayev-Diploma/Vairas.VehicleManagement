@@ -1,8 +1,11 @@
 namespace Vairas.VehicleManagement.Controllers.VehicleOperations;
 
-[Authorize(Policy = "VehicleEntry"), Route("api/v1/vehicles/{vehicleId:guid}/state-change-operations")]
+[
+    Authorize(Policy = AuthorizationPolicies.VehicleEntry),
+    Route("api/v1/vehicles/{vehicleId:guid}/state-change-operations")
+]
 public sealed class VehicleOperationsController(IVehicleStateChangeService service, IVehicleActorFactory actors)
-    : BaseApiController
+    : VairasApiBaseController
 {
     /// <summary>Persist a planned deactivation or activation Saga; accepted does not mean completed.</summary>
     [
@@ -14,12 +17,12 @@ public sealed class VehicleOperationsController(IVehicleStateChangeService servi
         Guid vehicleId,
         [FromQuery] Guid schoolId,
         StateChangeRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string key,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] string key,
         CancellationToken ct
     )
     {
         var actor = await actors.CreateAsync(HttpContext, ct);
-        var command = request.ToCommand(schoolId, vehicleId, key, CorrelationMiddleware.Id(HttpContext));
+        var command = request.ToCommand(schoolId, vehicleId, key, CorrelationId);
         var operation = await service.RequestStateChangeAsync(command, actor, ct);
         var response = operation.ToResponse();
         if (operation.IsFinished)
@@ -27,7 +30,7 @@ public sealed class VehicleOperationsController(IVehicleStateChangeService servi
             return Ok(response);
         }
 
-        Response.Headers.RetryAfter = "2";
+        Response.Headers.RetryAfter = ApiConstants.StateChangeRetryAfterSeconds;
         return Accepted(
             $"/api/v1/vehicles/{vehicleId:D}/state-change-operations/{operation.OperationId:D}?schoolId={schoolId:D}",
             response

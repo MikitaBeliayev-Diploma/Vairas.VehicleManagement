@@ -1,7 +1,7 @@
 namespace Vairas.VehicleManagement.Controllers.Vehicles;
 
-[Authorize(Policy = "VehicleEntry"), Route("api/v1/schools/{schoolId:guid}/vehicles")]
-public sealed class VehiclesController(IVehicleService service, IVehicleActorFactory actors) : BaseApiController
+[Authorize(Policy = AuthorizationPolicies.VehicleEntry), Route("api/v1/schools/{schoolId:guid}/vehicles")]
+public sealed class VehiclesController(IVehicleService service, IVehicleActorFactory actors) : VairasApiBaseController
 {
     /// <summary>List vehicles in the administrator's current school scope.</summary>
     [HttpGet(Name = "listVehicles")]
@@ -35,7 +35,7 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
     public async Task<ActionResult<MutationResponse>> Create(
         Guid schoolId,
         CreateVehicleRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string key,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] string key,
         CancellationToken ct
     )
     {
@@ -53,7 +53,7 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         Guid schoolId,
         Guid vehicleId,
         UpdateVehicleRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string key,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] string key,
         CancellationToken ct
     )
     {
@@ -68,7 +68,7 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         Guid schoolId,
         Guid vehicleId,
         ReplaceCategoriesRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string key,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] string key,
         CancellationToken ct
     )
     {
@@ -83,7 +83,7 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         Guid schoolId,
         Guid vehicleId,
         ReplaceTeacherAssignmentsRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string key,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] string key,
         CancellationToken ct
     )
     {

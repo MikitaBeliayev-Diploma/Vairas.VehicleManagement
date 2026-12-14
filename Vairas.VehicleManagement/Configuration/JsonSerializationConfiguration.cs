@@ -1,7 +1,7 @@
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Strict JSON contract shared by minimal-API and MVC serialization: no integer enums, no unknown members.</summary>
-public static class ConfigureJsonSerialization
+public static class JsonSerializationConfiguration
 {
     public static IServiceCollection AddStrictJsonSerialization(this IServiceCollection services)
     {

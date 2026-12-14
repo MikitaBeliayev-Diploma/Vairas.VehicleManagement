@@ -31,7 +31,7 @@ public sealed class AdapterContractTests
                 return Json("{\"access_token\":\"synthetic-token\",\"token_type\":\"Bearer\",\"expires_in\":300}");
             })
         );
-        using var tokens = new WorkloadTokens(
+        using var tokens = new WorkloadTokenProvider(
             new Clients(client),
             Options.Create(new DependencyOptions { ClientSecret = "synthetic" }),
             new FixedClock()
@@ -41,27 +41,25 @@ public sealed class AdapterContractTests
         Assert.That(requests, Is.EqualTo(1));
     }
 
-    private sealed class Transport(Guid identity, Guid session, Guid user, DateTimeOffset until) : IDependencyTransport
+    /// <summary>
+    /// Answers the typed clients over HTTP as Authentication and User Management would. It also issues the
+    /// workload token those clients ask for first.
+    /// </summary>
+    private sealed class Transport(Guid identity, Guid session, Guid user, DateTimeOffset until) : HttpMessageHandler
     {
         public bool BadSession { get; set; }
         public bool Active { get; set; } = true;
 
-        public Task<HttpResponseMessage> RequestAsync(
-            string origin,
-            string route,
-            object? body,
-            CancellationToken ct,
-            string? userToken = null
-        ) => throw new NotSupportedException();
-
-        public Task<T> SendAsync<T>(
-            string origin,
-            string route,
-            object? body,
-            CancellationToken ct,
-            string? userToken = null
-        )
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            var route = request.RequestUri!.AbsolutePath;
+            if (route.EndsWith("connect/token", StringComparison.Ordinal))
+            {
+                return Task.FromResult(
+                    Json("{\"access_token\":\"synthetic-token\",\"token_type\":\"Bearer\",\"expires_in\":300}")
+                );
+            }
+
             var json = route.EndsWith("sessions/validate", StringComparison.Ordinal)
                 ? System.Text.Json.JsonSerializer.Serialize(
                     new
@@ -75,10 +73,10 @@ public sealed class AdapterContractTests
                 : System.Text.Json.JsonSerializer.Serialize(new { userId = user, status = "Active" });
             if (route.EndsWith("users/me", StringComparison.Ordinal))
             {
-                Assert.That(userToken, Is.EqualTo("synthetic-user-token"));
+                Assert.That(request.Headers.Authorization?.Parameter, Is.EqualTo("synthetic-user-token"));
             }
 
-            return Task.FromResult(System.Text.Json.JsonSerializer.Deserialize<T>(json, StoredJson.Options)!);
+            return Task.FromResult(Json(json));
         }
     }
 
@@ -113,8 +111,16 @@ public sealed class AdapterContractTests
         var http = new DefaultHttpContext { RequestServices = services };
         http.Request.Headers.Authorization = "Bearer synthetic-user-token";
         var transport = new Transport(identity, session, user, clock.Now.AddMinutes(5));
+        using var client = new HttpClient(transport);
+        var dependencies = Options.Create(new DependencyOptions());
+        using var tokens = new WorkloadTokenProvider(new Clients(client), dependencies, clock);
         var authorization = new VehicleAuthorizationService(new TestAuthority(clock), new TestUsers(), clock);
-        var factory = new VehicleActorFactory(transport, Options.Create(new DependencyOptions()), authorization, clock);
+        var factory = new VehicleActorFactory(
+            new AuthSessionClient(client, tokens, dependencies, clock),
+            new SelfProfileClient(client, tokens, dependencies),
+            authorization,
+            clock
+        );
         Assert.That((await factory.CreateAsync(http, default)).UserId, Is.EqualTo(user));
         transport.BadSession = true;
         Assert.That(

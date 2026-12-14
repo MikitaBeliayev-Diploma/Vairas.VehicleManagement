@@ -1,52 +1,54 @@
 namespace Vairas.VehicleManagement.Integrations;
 
-public sealed class WorkloadTokens(
-    IHttpClientFactory clients,
-    IOptions<DependencyOptions> optionsSettings,
+public sealed class WorkloadTokenProvider(
+    IHttpClientFactory factory,
+    IOptions<DependencyOptions> options,
     TimeProvider clock
-) : IWorkloadTokens, IDisposable
+) : IWorkloadTokenProvider, IDisposable
 {
-    private readonly DependencyOptions options = optionsSettings.Value;
-    private readonly SemaphoreSlim mutex = new(1, 1);
+    private readonly SemaphoreSlim gate = new(1, 1);
     private string? token;
-    private DateTimeOffset expires;
+    private DateTimeOffset expiresAt;
 
     public async Task<string> GetAsync(CancellationToken ct)
     {
-        await mutex.WaitAsync(ct);
+        await gate.WaitAsync(ct);
         try
         {
-            if (token is not null && expires > clock.GetUtcNow().AddSeconds(30))
+            if (token is not null && expiresAt > clock.GetUtcNow().AddSeconds(30))
             {
                 return token;
             }
 
+            var settings = options.Value;
             using var request = new HttpRequestMessage(
                 HttpMethod.Post,
-                new Uri(new Uri(options.AuthBaseUrl), "connect/token")
+                new Uri(new Uri(settings.AuthBaseUrl), IntegrationConstants.TokenPath)
             )
             {
                 Content = new FormUrlEncodedContent(
                     new Dictionary<string, string>
                     {
                         ["grant_type"] = "client_credentials",
-                        ["client_id"] = options.ClientId,
-                        ["client_secret"] = options.ClientSecret,
-                        ["scope"] = options.Scope,
+                        ["client_id"] = settings.ClientId,
+                        ["client_secret"] = settings.ClientSecret,
+                        ["scope"] = settings.Scope,
                     }
                 ),
             };
-            using var response = await clients.CreateClient("dependencies").SendAsync(request, ct);
+            using var response = await factory
+                .CreateClient(IntegrationConstants.DependenciesClientName)
+                .SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
                 throw new ServiceUnavailableException();
             }
 
-            var result = await response.Content.ReadFromJsonAsync<Token>(ct);
+            var result = await response.Content.ReadFromJsonAsync<WorkloadTokenResponse>(ct);
             if (
                 result is null
                 || string.IsNullOrWhiteSpace(result.AccessToken)
-                || !string.Equals(result.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(result.TokenType, SecurityConstants.BearerScheme, StringComparison.OrdinalIgnoreCase)
                 || result.ExpiresIn <= 30
             )
             {
@@ -54,7 +56,7 @@ public sealed class WorkloadTokens(
             }
 
             token = result.AccessToken;
-            expires = clock.GetUtcNow().AddSeconds(Math.Min(result.ExpiresIn, 3600));
+            expiresAt = clock.GetUtcNow().AddSeconds(Math.Min(result.ExpiresIn, 3600));
             return token;
         }
         catch (Exception e)
@@ -66,15 +68,12 @@ public sealed class WorkloadTokens(
         }
         finally
         {
-            mutex.Release();
+            gate.Release();
         }
     }
 
-    public void Dispose() => mutex.Dispose();
-
-    private sealed record Token(
-        [property: JsonPropertyName("access_token")] string AccessToken,
-        [property: JsonPropertyName("token_type")] string TokenType,
-        [property: JsonPropertyName("expires_in")] int ExpiresIn
-    );
+    public void Dispose()
+    {
+        gate.Dispose();
+    }
 }

@@ -2,6 +2,10 @@ namespace Vairas.VehicleManagement.Utils;
 
 public static class HttpContextExtensions
 {
+    /// <summary>
+    /// Writes a problem response in the one format the service uses. Needed outside the exception handler too:
+    /// authentication challenges and bare status codes never pass through an exception.
+    /// </summary>
     public static async Task WriteProblemAsync(
         this HttpContext http,
         int status,
@@ -17,12 +21,12 @@ public static class HttpContextExtensions
             Title = title,
             Instance = http.Request.Path,
         };
-        problem.Extensions["code"] = code;
-        problem.Extensions["correlationId"] = CorrelationMiddleware.Id(http);
+        problem.Extensions[ApiConstants.ProblemCodeField] = code;
+        problem.Extensions[ApiConstants.ProblemCorrelationIdField] = CorrelationMiddleware.GetId(http);
         await http.Response.WriteAsJsonAsync(
             problem,
             options: null,
-            contentType: "application/problem+json",
+            contentType: ApiConstants.ProblemContentType,
             cancellationToken: ct
         );
     }

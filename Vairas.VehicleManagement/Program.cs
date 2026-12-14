@@ -10,25 +10,18 @@ if (args.Contains("--migrate"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
-
 builder.Logging.AddJsonLogging();
 
-var connectionString = builder.Configuration.GetConnectionString("VehicleManagement")
-    ?? throw new InvalidOperationException("Connection string 'VehicleManagement' is not configured.");
-builder
-    .Services.AddBusiness()
-    .AddPersistence(connectionString)
-    .AddVehicleOptions(builder.Configuration)
-    .AddStrictJsonSerialization()
-    .AddExceptionHandling()
-    .AddOpenApiDocument()
-    .AddVehicleServices()
-    .AddDependencyHttpClients()
-    .AddMessageBroker()
-    .AddBearerAuthentication()
-    .AddEntryAuthorization()
-    .AddServiceHealthChecks()
-    .AddServiceTelemetry(builder.Configuration);
+// A missing or blank connection string stops the service at startup, not at the first query.
+var connectionString = builder.Configuration.GetConnectionString(ConfigurationConstants.ConnectionStringName);
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        $"Connection string '{ConfigurationConstants.ConnectionStringName}' is not configured."
+    );
+}
+
+builder.Services.AddBusiness().AddPersistence(connectionString).AddApi(builder.Configuration);
 
 var app = builder.Build();
 
@@ -38,24 +31,15 @@ _ = app.Services.GetRequiredService<ICategoryCatalogue>();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
-app.UseStatusCodePages(status =>
-    status.HttpContext.WriteProblemAsync(
-        status.HttpContext.Response.StatusCode,
+app.UseStatusCodePages(context =>
+    context.HttpContext.WriteProblemAsync(
+        context.HttpContext.Response.StatusCode,
         ApiErrorCodes.HttpError,
-        "The request could not be completed."
+        ApiConstants.RequestNotCompletedTitle
     )
 );
 app.UseAuthentication();
-
-// A token delegated to the assistant may only read the school's vehicle list (ReadPreviewV1, get_school_resources).
-app.Use(
-    (http, next) =>
-        Vairas.VehicleManagement.Security.Delegation.ReadPreviewDelegation.EnforceAsync(
-            http,
-            next,
-            "vehicle-management"
-        )
-);
+app.UseMiddleware<ReadPreviewDelegationMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapServiceHealthChecks();

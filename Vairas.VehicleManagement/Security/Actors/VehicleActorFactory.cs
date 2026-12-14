@@ -1,80 +1,48 @@
 namespace Vairas.VehicleManagement.Security.Actors;
 
 public sealed class VehicleActorFactory(
-    IDependencyTransport transport,
-    IOptions<DependencyOptions> optionsSettings,
+    AuthSessionClient sessions,
+    SelfProfileClient profiles,
     IVehicleAuthorizationService authorization,
     TimeProvider clock
 ) : IVehicleActorFactory
 {
-    private readonly DependencyOptions options = optionsSettings.Value;
-
+    /// <summary>
+    /// Turns the signed token of a request into the acting user. The order of the checks decides which error the
+    /// caller sees: the token, then the session, then the bearer header, then the profile.
+    /// </summary>
     public async Task<VehicleActor> CreateAsync(HttpContext http, CancellationToken ct)
     {
-        var authenticated = await http.AuthenticateAsync("User");
+        var authenticated = await http.AuthenticateAsync(SecurityConstants.UserScheme);
         if (
             !authenticated.Succeeded
             || authenticated.Principal is not ClaimsPrincipal user
-            || !Guid.TryParse(user.FindFirstValue("sub"), out var identity)
-            || identity == Guid.Empty
-            || !Guid.TryParse(user.FindFirstValue("sid"), out var sid)
-            || sid == Guid.Empty
+            || !Guid.TryParse(user.FindFirstValue(SecurityConstants.SubjectClaim), out var identityId)
+            || identityId == Guid.Empty
+            || !Guid.TryParse(user.FindFirstValue(SecurityConstants.SessionIdClaim), out var sessionId)
+            || sessionId == Guid.Empty
         )
         {
             throw new UnauthorizedException(ErrorMessages.InvalidIdentity);
         }
 
         var started = clock.GetUtcNow();
-        var session = await transport.SendAsync<Session>(
-            options.AuthBaseUrl,
-            "internal/v1/sessions/validate",
-            new { identityId = identity, sessionId = sid },
-            ct
-        );
-        if (session.IdentityId != identity || session.SessionId != sid || session.ValidUntil <= clock.GetUtcNow())
-        {
-            throw new ServiceUnavailableException();
-        }
+        var sessionValidUntil = await sessions.ValidateAsync(identityId, sessionId, ct);
 
-        if (!session.Active)
-        {
-            throw new UnauthorizedException(ErrorMessages.SessionInvalid);
-        }
-
-        var raw = http.Request.Headers.Authorization.ToString();
-        if (!raw.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        var authorizationHeader = http.Request.Headers.Authorization.ToString();
+        if (!authorizationHeader.StartsWith(SecurityConstants.BearerPrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw new UnauthorizedException(ErrorMessages.InvalidIdentity);
         }
-        // A token delegated to the assistant is bound to another audience, so the profile is resolved by identity and session.
-        var profile = Vairas.VehicleManagement.Security.Delegation.ReadPreviewDelegation.Marked(user)
-            ? await transport.SendAsync<SelfProfile>(
-                options.UserManagementBaseUrl,
-                "internal/v1/profiles/assistant-actor",
-                new { identityId = identity, sessionId = sid },
-                ct
-            )
-            : await transport.SendAsync<SelfProfile>(
-                options.UserManagementBaseUrl,
-                "api/v1/users/me",
-                null,
-                ct,
-                raw[7..]
-            );
-        if (profile.UserId == Guid.Empty || profile.Status != "Active")
-        {
-            throw new ForbiddenException();
-        }
 
-        var actor = new VehicleActor(
-            profile.UserId,
-            session.ValidUntil < started.AddSeconds(30) ? session.ValidUntil : started.AddSeconds(30)
-        );
+        var userId = ReadPreviewDelegation.Marked(user)
+            ? await profiles.GetAssistantActorUserIdAsync(identityId, sessionId, ct)
+            : await profiles.GetUserIdAsync(authorizationHeader[SecurityConstants.BearerPrefix.Length..], ct);
+
+        // The actor is trusted for 30 seconds from the start of the check, and never longer than the session.
+        var trustedUntil = started.AddSeconds(30);
+        var actor = new VehicleActor(userId, sessionValidUntil < trustedUntil ? sessionValidUntil : trustedUntil);
         authorization.RequireValidSession(actor, clock.GetUtcNow());
         return actor;
     }
-
-    private sealed record Session(bool Active, Guid IdentityId, Guid SessionId, DateTimeOffset ValidUntil);
-
-    private sealed record SelfProfile(Guid UserId, string Status);
 }

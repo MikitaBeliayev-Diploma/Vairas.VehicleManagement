@@ -52,7 +52,6 @@ global using Vairas.VehicleManagement.Controllers.Vehicles.Responses;
 global using Vairas.VehicleManagement.Domain.Constants;
 global using Vairas.VehicleManagement.Domain.Entities;
 global using Vairas.VehicleManagement.Domain.Exceptions;
-global using Vairas.VehicleManagement.HealthChecks;
 global using Vairas.VehicleManagement.Integrations;
 global using Vairas.VehicleManagement.Middleware;
 global using Vairas.VehicleManagement.Persistence;

@@ -1,19 +1,26 @@
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Binds and validates every strongly typed options section; invalid required settings fail at startup.</summary>
-public static class ConfigureOptions
+public static class OptionsConfiguration
 {
     public static IServiceCollection AddVehicleOptions(this IServiceCollection services, IConfiguration configuration)
     {
-        AddValidated<DatabaseOptions, DatabaseOptionsValidator>(
+        AddValidated<JwtOptions, JwtOptionsValidator>(
             services,
-            configuration.GetSection("ConnectionStrings")
+            configuration.GetSection(ConfigurationConstants.AuthenticationSection)
         );
-        AddValidated<JwtOptions, JwtOptionsValidator>(services, configuration.GetSection("Authentication"));
-        AddValidated<DependencyOptions, DependencyOptionsValidator>(services, configuration.GetSection("Dependencies"));
-        AddValidated<CatalogueOptions, CatalogueOptionsValidator>(services, configuration.GetSection("Catalogue"));
-        services.AddOptions<SchedulingOptions>().Bind(configuration.GetSection("Scheduling"));
-        services.AddOptions<WorkerOptions>().Bind(configuration.GetSection("Workers"));
+        AddValidated<DependencyOptions, DependencyOptionsValidator>(
+            services,
+            configuration.GetSection(ConfigurationConstants.DependenciesSection)
+        );
+        AddValidated<CatalogueOptions, CatalogueOptionsValidator>(
+            services,
+            configuration.GetSection(ConfigurationConstants.CatalogueSection)
+        );
+        services
+            .AddOptions<SchedulingOptions>()
+            .Bind(configuration.GetSection(ConfigurationConstants.SchedulingSection));
+        services.AddOptions<WorkerOptions>().Bind(configuration.GetSection(ConfigurationConstants.WorkersSection));
         services.AddOptions<HostFilteringOptions>().ValidateOnStart();
         services.AddSingleton<IValidateOptions<HostFilteringOptions>, AllowedHostsValidator>();
         return services;

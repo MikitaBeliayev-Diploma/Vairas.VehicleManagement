@@ -1,11 +1,11 @@
 namespace Vairas.VehicleManagement.Configuration;
 
-public static class ConfigureMessageBroker
+public static class MessageBrokerConfiguration
 {
     public static IServiceCollection AddMessageBroker(this IServiceCollection services)
     {
-        services.AddSingleton<IEventPublisher, ServiceBusPublisher>();
-        services.AddHostedService<BackgroundWorkers>();
+        services.AddSingleton<IEventPublisher, ServiceBusEventPublisher>();
+        services.AddHostedService<WorkQueueWorker>();
         return services;
     }
 }

@@ -1,10 +1,11 @@
 namespace Vairas.VehicleManagement.Security.Authorization;
 
-public sealed class EntryHandler(IOptions<JwtOptions> settings) : AuthorizationHandler<EntryRequirement>
+public sealed class VehicleEntryAuthorizationHandler(IOptions<JwtOptions> settings)
+    : AuthorizationHandler<VehicleEntryRequirement>
 {
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
-        EntryRequirement requirement
+        VehicleEntryRequirement requirement
     )
     {
         if (context.Resource is not HttpContext http)
@@ -12,9 +13,9 @@ public sealed class EntryHandler(IOptions<JwtOptions> settings) : AuthorizationH
             return;
         }
 
-        if (!http.Request.Path.StartsWithSegments("/internal"))
+        if (!http.Request.Path.StartsWithSegments(ApiConstants.InternalRoutePrefix))
         {
-            if ((await http.AuthenticateAsync("User")).Succeeded)
+            if ((await http.AuthenticateAsync(SecurityConstants.UserScheme)).Succeeded)
             {
                 context.Succeed(requirement);
             }
@@ -22,17 +23,18 @@ public sealed class EntryHandler(IOptions<JwtOptions> settings) : AuthorizationH
             return;
         }
 
-        var result = await http.AuthenticateAsync("Workload");
+        var result = await http.AuthenticateAsync(SecurityConstants.WorkloadScheme);
         if (!result.Succeeded || result.Principal is null)
         {
             return;
         }
 
-        var client = result.Principal.FindFirstValue("sub");
-        var required = requirement.Scope ?? "vehicles.eligibility.read";
+        var client = result.Principal.FindFirstValue(SecurityConstants.SubjectClaim);
+        var required = requirement.Scope ?? AuthorizationPolicies.EligibilityRead;
         var scopes = result
-            .Principal.FindAll("scope")
+            .Principal.FindAll(SecurityConstants.ScopeClaim)
             .SelectMany(x => x.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        // A workload is let in only when both its signed token and the local allowlist grant the scope.
         if (
             client is not null
             && settings.Value.WorkloadClients.TryGetValue(client, out var allowed)

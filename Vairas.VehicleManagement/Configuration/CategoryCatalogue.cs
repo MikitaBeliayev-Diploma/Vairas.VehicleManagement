@@ -1,11 +1,10 @@
 namespace Vairas.VehicleManagement.Configuration;
 
+/// <summary>The category codes the service accepts, read once from a versioned file and checked at startup.</summary>
 public sealed class CategoryCatalogue : ICategoryCatalogue
 {
     private readonly HashSet<string> codes;
     public string Version { get; }
-
-    public bool Contains(string code) => codes.Contains(code);
 
     public CategoryCatalogue(IOptions<CatalogueOptions> options, IHostEnvironment environment)
     {
@@ -22,7 +21,7 @@ public sealed class CategoryCatalogue : ICategoryCatalogue
         _ = VehicleCommandValidator.NormalizeText(data.Source, 1024);
         if (
             !environment.IsDevelopment()
-            && !environment.IsEnvironment("Testing")
+            && !environment.IsEnvironment(ConfigurationConstants.TestingEnvironment)
             && (data.Synthetic || !data.Verified || data.ReviewedAt is null)
         )
         {
@@ -43,12 +42,8 @@ public sealed class CategoryCatalogue : ICategoryCatalogue
         }
     }
 
-    private sealed record CatalogueFile(
-        string Version,
-        string Source,
-        bool Synthetic,
-        bool Verified,
-        DateTimeOffset? ReviewedAt,
-        string[] Codes
-    );
+    public bool Contains(string code)
+    {
+        return codes.Contains(code);
+    }
 }

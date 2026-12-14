@@ -1,6 +1,6 @@
 namespace Vairas.VehicleManagement.Configuration;
 
-public static class ConfigureTelemetry
+public static class TelemetryConfiguration
 {
     public static IServiceCollection AddServiceTelemetry(this IServiceCollection services, IConfiguration configuration)
     {
@@ -12,14 +12,14 @@ public static class ConfigureTelemetry
             .WithTracing(tracing =>
                 tracing
                     .AddSource(VehicleTelemetry.Name)
-                    .AddSource("Azure.Messaging.ServiceBus.*")
+                    .AddSource(TelemetryConstants.ServiceBusSource)
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
             )
             .WithMetrics(metrics =>
                 metrics.AddMeter(VehicleTelemetry.Name).AddAspNetCoreInstrumentation().AddHttpClientInstrumentation()
             );
-        if (!string.IsNullOrWhiteSpace(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+        if (!string.IsNullOrWhiteSpace(configuration[ConfigurationConstants.OtlpEndpointKey]))
         {
             telemetry.UseOtlpExporter();
         }

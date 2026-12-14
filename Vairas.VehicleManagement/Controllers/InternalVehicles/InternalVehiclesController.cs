@@ -1,12 +1,12 @@
 namespace Vairas.VehicleManagement.Controllers.InternalVehicles;
 
 [Route("internal/v1/vehicles")]
-public sealed class InternalVehiclesController(IVehicleEligibilityService service) : BaseApiController
+public sealed class InternalVehiclesController(IVehicleEligibilityService service) : VairasApiBaseController
 {
     /// <summary>Return an exact resource snapshot and explicit durable gate capability to Scheduling.</summary>
     [
         HttpGet("{vehicleId:guid}/scheduling-eligibility", Name = "getSchedulingVehicleEligibility"),
-        Authorize(Policy = "vehicles.eligibility.read")
+        Authorize(Policy = AuthorizationPolicies.EligibilityRead)
     ]
     public async Task<ActionResult<SchedulingVehicleSnapshotResponse>> Scheduling(
         Guid vehicleId,
@@ -24,7 +24,7 @@ public sealed class InternalVehiclesController(IVehicleEligibilityService servic
     /// <summary>Verify tenant ownership before acquiring a durable Scheduling block.</summary>
     [
         HttpGet("{vehicleId:guid}/ownership", Name = "getSchedulingVehicleOwnership"),
-        Authorize(Policy = "vehicles.eligibility.read")
+        Authorize(Policy = AuthorizationPolicies.EligibilityRead)
     ]
     public async Task<ActionResult<VehicleOwnershipSnapshotResponse>> Ownership(
         Guid vehicleId,
@@ -39,7 +39,7 @@ public sealed class InternalVehiclesController(IVehicleEligibilityService servic
     /// <summary>Check current status, category, exact teacher authority and branch; this is not a booking.</summary>
     [
         HttpGet("{vehicleId:guid}/eligibility", Name = "getVehicleEligibility"),
-        Authorize(Policy = "vehicles.eligibility.read")
+        Authorize(Policy = AuthorizationPolicies.EligibilityRead)
     ]
     public async Task<ActionResult<VehicleEligibilityResponse>> Eligibility(
         Guid vehicleId,

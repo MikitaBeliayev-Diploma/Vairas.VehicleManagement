@@ -1,6 +1,6 @@
 namespace Vairas.VehicleManagement.Integrations;
 
-public interface IWorkloadTokens
+public interface IWorkloadTokenProvider
 {
     Task<string> GetAsync(CancellationToken ct);
 }

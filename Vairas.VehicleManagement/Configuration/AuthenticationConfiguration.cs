@@ -1,25 +1,27 @@
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Route-specific bearer authentication: user tokens for public routes, workload tokens for /internal.</summary>
-public static class ConfigureAuthentication
+public static class AuthenticationConfiguration
 {
     public static IServiceCollection AddBearerAuthentication(this IServiceCollection services)
     {
         services
-            .AddAuthentication("Entry")
-            .AddPolicyScheme("Entry", "Route-specific bearer authentication", options =>
+            .AddAuthentication(SecurityConstants.EntryScheme)
+            .AddPolicyScheme(SecurityConstants.EntryScheme, "Route-specific bearer authentication", options =>
                 options.ForwardDefaultSelector = http =>
-                    http.Request.Path.StartsWithSegments("/internal") ? "Workload" : "User"
+                    http.Request.Path.StartsWithSegments(ApiConstants.InternalRoutePrefix)
+                        ? SecurityConstants.WorkloadScheme
+                        : SecurityConstants.UserScheme
             )
-            .AddJwtBearer("User", _ => { })
-            .AddJwtBearer("Workload", _ => { });
+            .AddJwtBearer(SecurityConstants.UserScheme, _ => { })
+            .AddJwtBearer(SecurityConstants.WorkloadScheme, _ => { });
         services
-            .AddOptions<JwtBearerOptions>("User")
+            .AddOptions<JwtBearerOptions>(SecurityConstants.UserScheme)
             .Configure<IOptions<JwtOptions>>(
                 (bearer, jwt) => Configure(bearer, jwt.Value, jwt.Value.UserAudience, user: true)
             );
         services
-            .AddOptions<JwtBearerOptions>("Workload")
+            .AddOptions<JwtBearerOptions>(SecurityConstants.WorkloadScheme)
             .Configure<IOptions<JwtOptions>>(
                 (bearer, jwt) => Configure(bearer, jwt.Value, jwt.Value.WorkloadAudience, user: false)
             );
@@ -44,23 +46,23 @@ public static class ConfigureAuthentication
             RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
-            NameClaimType = "sub",
+            NameClaimType = SecurityConstants.SubjectClaim,
         };
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                if (user && context.Request.Path.StartsWithSegments("/internal"))
+                if (user && context.Request.Path.StartsWithSegments(ApiConstants.InternalRoutePrefix))
                 {
-                    var delegated = context.Request.Headers["X-User-Authorization"].ToString();
+                    var delegated = context.Request.Headers[ApiConstants.UserAuthorizationHeader].ToString();
                     // A missing delegation header must never fall back to the workload bearer token.
-                    if (!delegated.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    if (!delegated.StartsWith(SecurityConstants.BearerPrefix, StringComparison.OrdinalIgnoreCase))
                     {
                         context.NoResult();
                     }
                     else
                     {
-                        context.Token = delegated[7..];
+                        context.Token = delegated[SecurityConstants.BearerPrefix.Length..];
                     }
                 }
                 return Task.CompletedTask;
@@ -68,16 +70,20 @@ public static class ConfigureAuthentication
             OnChallenge = async context =>
             {
                 context.HandleResponse();
-                context.Response.StatusCode = 401;
-                context.Response.Headers.WWWAuthenticate = "Bearer";
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.Headers.WWWAuthenticate = SecurityConstants.BearerScheme;
                 await context.HttpContext.WriteProblemAsync(
-                    401,
+                    StatusCodes.Status401Unauthorized,
                     ApiErrorCodes.AuthenticationRequired,
-                    "Authentication required."
+                    ApiConstants.AuthenticationRequiredTitle
                 );
             },
             OnForbidden = context =>
-                context.HttpContext.WriteProblemAsync(403, ApiErrorCodes.AccessDenied, "Access denied."),
+                context.HttpContext.WriteProblemAsync(
+                    StatusCodes.Status403Forbidden,
+                    ApiErrorCodes.AccessDenied,
+                    ApiConstants.AccessDeniedTitle
+                ),
         };
     }
 }

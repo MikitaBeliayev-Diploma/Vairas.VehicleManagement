@@ -1,22 +1,24 @@
 namespace Vairas.VehicleManagement.Workers;
 
-public sealed class BackgroundWorkers(
+/// <summary>Carries out the due steps of vehicle state changes and publishes the due outbox messages.</summary>
+public sealed class WorkQueueWorker(
     IServiceScopeFactory scopes,
-    IOptions<WorkerOptions> optionsSettings,
-    IOptions<SchedulingOptions> schedulingSettings,
-    ILogger<BackgroundWorkers> logger
+    IOptions<WorkerOptions> options,
+    IOptions<SchedulingOptions> scheduling,
+    ILogger<WorkQueueWorker> logger
 ) : BackgroundService
 {
-    private readonly SchedulingOptions scheduling = schedulingSettings.Value;
-    private readonly WorkerOptions options = optionsSettings.Value;
-    private static readonly ActivitySource Activity = new(VehicleTelemetry.Name);
+    private static readonly ActivitySource Activities = new(VehicleTelemetry.Name);
 
     /// <summary>How many due items of each kind one iteration takes.</summary>
     private const int BatchSize = 25;
 
+    private static readonly TimeSpan IterationDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan HealthLogInterval = TimeSpan.FromMinutes(1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Enabled)
+        if (!options.Value.Enabled)
         {
             return;
         }
@@ -39,22 +41,22 @@ public sealed class BackgroundWorkers(
                         health.PendingOutbox,
                         health.OldestOutboxSeconds
                     );
-                    nextHealthLog = DateTimeOffset.UtcNow.AddMinutes(1);
+                    nextHealthLog = DateTimeOffset.UtcNow.Add(HealthLogInterval);
                 }
 
-                if (scheduling.Enabled)
+                if (scheduling.Value.Enabled)
                 {
                     foreach (var item in await queue.ListDueStateChangesAsync(BatchSize, stoppingToken))
                     {
-                        using var trace = Activity.StartActivity("vehicle.saga.step");
-                        trace?.SetTag("operation.id", item.ItemId);
+                        using var trace = Activities.StartActivity(TelemetryConstants.SagaStepActivity);
+                        trace?.SetTag(TelemetryConstants.OperationIdTag, item.ItemId);
                         await scope
                             .ServiceProvider.GetRequiredService<IStateChangeProcessor>()
                             .ProcessAsync(item, stoppingToken);
                     }
                 }
 
-                if (options.OutboxEnabled)
+                if (options.Value.OutboxEnabled)
                 {
                     foreach (var item in await queue.ListDueOutboxMessagesAsync(BatchSize, stoppingToken))
                     {
@@ -69,7 +71,7 @@ public sealed class BackgroundWorkers(
                 logger.LogError(e, "Vehicle worker iteration failed");
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
+            await Task.Delay(IterationDelay, stoppingToken);
         }
     }
 }
