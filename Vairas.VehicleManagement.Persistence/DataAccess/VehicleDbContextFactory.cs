@@ -2,8 +2,9 @@ namespace Vairas.VehicleManagement.Persistence.DataAccess;
 
 public sealed class VehicleDbContextFactory : IDesignTimeDbContextFactory<VehicleDbContext>
 {
-    public VehicleDbContext CreateDbContext(string[] args) =>
-        new(
+    public VehicleDbContext CreateDbContext(string[] args)
+    {
+        return new(
             new DbContextOptionsBuilder<VehicleDbContext>()
                 .UseNpgsql(
                     Environment.GetEnvironmentVariable("VAIRAS_MIGRATION_CONNECTION")
@@ -11,4 +12,5 @@ public sealed class VehicleDbContextFactory : IDesignTimeDbContextFactory<Vehicl
                 )
                 .Options
         );
+    }
 }

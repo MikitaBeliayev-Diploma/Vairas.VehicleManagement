@@ -200,5 +200,8 @@ public partial class InitialVehicleManagement : Migration
         using var reader = new StreamReader(stream);
         migrationBuilder.Sql(reader.ReadToEnd());
     }
-    protected override void Down(MigrationBuilder migrationBuilder) => throw new NotSupportedException("Restore a reviewed backup; automatic destructive downgrades are disabled.");
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        throw new NotSupportedException("Restore a reviewed backup; automatic destructive downgrades are disabled.");
+    }
 }

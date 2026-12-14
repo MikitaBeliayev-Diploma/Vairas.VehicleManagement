@@ -20,5 +20,8 @@ public static class VehicleTelemetry
         );
     }
 
-    public static void Update(WorkHealth value) => Volatile.Write(ref health, value);
+    public static void Update(WorkHealth value)
+    {
+        Volatile.Write(ref health, value);
+    }
 }
