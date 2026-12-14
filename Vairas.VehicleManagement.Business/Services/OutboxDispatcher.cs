@@ -1,29 +1,28 @@
 namespace Vairas.VehicleManagement.Business.Services;
 
-public sealed class OutboxDispatcher(IVehicleStore store, IEventPublisher publisher) : IOutboxDispatcher
+/// <summary>
+/// Publishes one outbox message. The message is leased first, published outside any transaction and then marked as
+/// published; a failed attempt is repeated later with the same message identifier.
+/// </summary>
+public sealed class OutboxDispatcher(IUnitOfWork unitOfWork, IOutboxRepository outbox, IEventPublisher publisher)
+    : IOutboxDispatcher
 {
+    /// <summary>How long one worker owns a message; another worker may take it over afterwards.</summary>
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
+
+    private const int MaxRetryDelaySeconds = 300;
+    private const int MaxRetryExponent = 8;
+    private const int RetryJitterSeconds = 5;
+
     public async Task<bool> DispatchAsync(WorkItem item, CancellationToken ct)
     {
         var lease = Guid.NewGuid();
-        OutboxMessage message;
-        await using (var s = await store.OpenAsync(item.SchoolId, true, ct))
+        var message = await ClaimAsync(item, lease, ct);
+        if (message is null)
         {
-            var row = await s.FindAsync<OutboxMessage>(
-                x => x.SchoolId == item.SchoolId && x.MessageId == item.ItemId,
-                ct
-            );
-            var now = await s.NowAsync(ct);
-            if (row is null || row.PublishedAt.HasValue || row.NextAttemptAt > now || row.LeaseUntil > now)
-            {
-                return false;
-            }
-
-            row.LeaseToken = lease;
-            row.LeaseUntil = now.AddMinutes(2);
-            row.Attempts++;
-            await s.CommitAsync(ct);
-            message = JsonSerializer.Deserialize<OutboxMessage>(JsonSerializer.Serialize(row))!;
+            return false;
         }
+
         var sent = false;
         try
         {
@@ -31,15 +30,15 @@ public sealed class OutboxDispatcher(IVehicleStore store, IEventPublisher publis
             sent = true;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
-        { /* retained message is retried with the same broker MessageId */
+        {
+            // The message stays in the outbox and is published again later with the same identifier.
         }
-        await using var finish = await store.OpenAsync(item.SchoolId, true, ct);
-        var current = await finish.FindAsync<OutboxMessage>(
-            x => x.SchoolId == item.SchoolId && x.MessageId == item.ItemId,
-            ct
-        ) ?? throw new NotFoundException();
-        var time = await finish.NowAsync(ct);
-        if (current.LeaseToken != lease || current.LeaseUntil <= time)
+
+        await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
+        var current = await outbox.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
+        var now = await unitOfWork.GetDatabaseTimeAsync(ct);
+        // The lease was lost while publishing: another worker owns the message now.
+        if (current.LeaseToken != lease || current.LeaseUntil <= now)
         {
             return true;
         }
@@ -48,17 +47,41 @@ public sealed class OutboxDispatcher(IVehicleStore store, IEventPublisher publis
         current.LeaseUntil = null;
         if (sent)
         {
-            current.PublishedAt = time;
+            current.PublishedAt = now;
             VehicleTelemetry.EventsPublished.Add(1);
         }
         else
         {
-            current.NextAttemptAt = time.AddSeconds(
-                Math.Min(300, Math.Pow(2, Math.Min(current.Attempts, 8))) + Random.Shared.Next(5)
+            current.NextAttemptAt = now.AddSeconds(
+                Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(current.Attempts, MaxRetryExponent)))
+                    + Random.Shared.Next(RetryJitterSeconds)
             );
         }
 
-        await finish.CommitAsync(ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Takes the message for this worker. Returns null when it is already published, not due yet or owned by
+    /// another worker.
+    /// </summary>
+    private async Task<OutboxMessage?> ClaimAsync(WorkItem item, Guid lease, CancellationToken ct)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
+        var message = await outbox.FindAsync(item.SchoolId, item.ItemId, ct);
+        var now = await unitOfWork.GetDatabaseTimeAsync(ct);
+        if (message is null || message.PublishedAt.HasValue || message.NextAttemptAt > now || message.LeaseUntil > now)
+        {
+            return null;
+        }
+
+        message.LeaseToken = lease;
+        message.LeaseUntil = now + LeaseDuration;
+        message.Attempts++;
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return message;
     }
 }

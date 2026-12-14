@@ -1,7 +1,7 @@
 namespace Vairas.VehicleManagement.Controllers.VehicleOperations;
 
 [Authorize(Policy = "VehicleEntry"), Route("api/v1/vehicles/{vehicleId:guid}/state-change-operations")]
-public sealed class VehicleOperationsController(IVehicleService service, IVehicleActorFactory actors)
+public sealed class VehicleOperationsController(IVehicleStateChangeService service, IVehicleActorFactory actors)
     : BaseApiController
 {
     /// <summary>Persist a planned deactivation or activation Saga; accepted does not mean completed.</summary>
@@ -18,24 +18,19 @@ public sealed class VehicleOperationsController(IVehicleService service, IVehicl
         CancellationToken ct
     )
     {
-        var result = await service.RequestStateAsync(
-            schoolId,
-            vehicleId,
-            key,
-            request,
-            await actors.CreateAsync(HttpContext, ct),
-            CorrelationMiddleware.Id(HttpContext),
-            ct
-        );
-        if (VehicleRules.Terminal(result.Status))
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var command = request.ToCommand(schoolId, vehicleId, key, CorrelationMiddleware.Id(HttpContext));
+        var operation = await service.RequestStateChangeAsync(command, actor, ct);
+        var response = operation.ToResponse();
+        if (operation.IsFinished)
         {
-            return Ok(result);
+            return Ok(response);
         }
 
         Response.Headers.RetryAfter = "2";
         return Accepted(
-            $"/api/v1/vehicles/{vehicleId:D}/state-change-operations/{result.OperationId:D}?schoolId={schoolId:D}",
-            result
+            $"/api/v1/vehicles/{vehicleId:D}/state-change-operations/{operation.OperationId:D}?schoolId={schoolId:D}",
+            response
         );
     }
 
@@ -46,8 +41,10 @@ public sealed class VehicleOperationsController(IVehicleService service, IVehicl
         Guid operationId,
         [FromQuery] Guid schoolId,
         CancellationToken ct
-    ) =>
-        Ok(
-            await service.GetStateAsync(schoolId, vehicleId, operationId, await actors.CreateAsync(HttpContext, ct), ct)
-        );
+    )
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var operation = await service.GetStateChangeAsync(schoolId, vehicleId, operationId, actor, ct);
+        return Ok(operation.ToResponse());
+    }
 }

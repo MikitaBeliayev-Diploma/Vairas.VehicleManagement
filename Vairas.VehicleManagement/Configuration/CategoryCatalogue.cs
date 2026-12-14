@@ -16,10 +16,10 @@ public sealed class CategoryCatalogue : ICategoryCatalogue
         }
 
         var fullPath = Path.IsPathFullyQualified(path) ? path : Path.Combine(environment.ContentRootPath, path);
-        var data = JsonSerializer.Deserialize<CatalogueFile>(File.ReadAllText(fullPath), VehicleRules.Json)
+        var data = JsonSerializer.Deserialize<CatalogueFile>(File.ReadAllText(fullPath), StoredJson.Options)
             ?? throw new InvalidOperationException("Invalid category catalogue.");
-        Version = VehicleRules.Text(data.Version, 120);
-        _ = VehicleRules.Text(data.Source, 1024);
+        Version = VehicleCommandValidator.NormalizeText(data.Version, 120);
+        _ = VehicleCommandValidator.NormalizeText(data.Source, 1024);
         if (
             !environment.IsDevelopment()
             && !environment.IsEnvironment("Testing")
@@ -36,7 +36,7 @@ public sealed class CategoryCatalogue : ICategoryCatalogue
             throw new InvalidOperationException("Empty or oversized category catalogue.");
         }
 
-        codes = data.Codes.Select(x => VehicleRules.Text(x, 16)).ToHashSet(StringComparer.Ordinal);
+        codes = data.Codes.Select(x => VehicleCommandValidator.NormalizeText(x, 16)).ToHashSet(StringComparer.Ordinal);
         if (codes.Count != data.Codes.Length || codes.Any(x => x != x.ToUpperInvariant()))
         {
             throw new InvalidOperationException("Category codes must be unique canonical uppercase values.");

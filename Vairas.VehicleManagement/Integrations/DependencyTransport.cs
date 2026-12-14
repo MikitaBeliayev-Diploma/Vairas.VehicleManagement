@@ -18,7 +18,7 @@ public sealed class DependencyTransport(IHttpClientFactory clients, IWorkloadTok
             );
             if (body is not null)
             {
-                request.Content = JsonContent.Create(body, options: VehicleRules.Json);
+                request.Content = JsonContent.Create(body, options: StoredJson.Options);
             }
 
             request.Headers.Authorization = new AuthenticationHeaderValue(
@@ -60,7 +60,7 @@ public sealed class DependencyTransport(IHttpClientFactory clients, IWorkloadTok
 
         try
         {
-            return await response.Content.ReadFromJsonAsync<T>(VehicleRules.Json, ct)
+            return await response.Content.ReadFromJsonAsync<T>(StoredJson.Options, ct)
                 ?? throw new ServiceUnavailableException();
         }
         catch (JsonException)

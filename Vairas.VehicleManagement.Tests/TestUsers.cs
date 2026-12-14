@@ -1,6 +1,6 @@
 namespace Vairas.VehicleManagement.Tests;
 
-public sealed class TestUsers : IUserProfiles
+public sealed class TestUsers : IUserProfileClient
 {
     public HashSet<Guid> Inactive { get; } = [];
     public bool BrokenBinding { get; set; }
@@ -15,7 +15,7 @@ public sealed class TestUsers : IUserProfiles
         return Task.CompletedTask;
     }
 
-    public Task<ProfileBinding> TeacherAsync(Guid teacherId, CancellationToken ct) =>
+    public Task<ProfileBinding> GetTeacherBindingAsync(Guid teacherId, CancellationToken ct) =>
         Task.FromResult(
             new ProfileBinding(
                 "Teacher",

@@ -78,7 +78,7 @@ public sealed class AdapterContractTests
                 Assert.That(userToken, Is.EqualTo("synthetic-user-token"));
             }
 
-            return Task.FromResult(System.Text.Json.JsonSerializer.Deserialize<T>(json, VehicleRules.Json)!);
+            return Task.FromResult(System.Text.Json.JsonSerializer.Deserialize<T>(json, StoredJson.Options)!);
         }
     }
 
@@ -113,7 +113,8 @@ public sealed class AdapterContractTests
         var http = new DefaultHttpContext { RequestServices = services };
         http.Request.Headers.Authorization = "Bearer synthetic-user-token";
         var transport = new Transport(identity, session, user, clock.Now.AddMinutes(5));
-        var factory = new VehicleActorFactory(transport, Options.Create(new DependencyOptions()), clock);
+        var authorization = new VehicleAuthorizationService(new TestAuthority(clock), new TestUsers(), clock);
+        var factory = new VehicleActorFactory(transport, Options.Create(new DependencyOptions()), authorization, clock);
         Assert.That((await factory.CreateAsync(http, default)).UserId, Is.EqualTo(user));
         transport.BadSession = true;
         Assert.That(

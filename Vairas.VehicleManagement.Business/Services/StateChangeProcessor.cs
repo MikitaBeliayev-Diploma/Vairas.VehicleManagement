@@ -1,42 +1,41 @@
 namespace Vairas.VehicleManagement.Business.Services;
 
+/// <summary>
+/// Carries out a state change one step at a time. A deactivation first blocks the vehicle in Scheduling and then
+/// makes it inactive; a reactivation first makes it active and then releases the block. Every step is stored before
+/// the next one starts, so a step that failed or was interrupted is repeated later from the stored state.
+/// </summary>
 public sealed class StateChangeProcessor(
-    IVehicleStore store,
-    ISchedulingGate gate,
-    ISchoolAuthority authority,
-    IUserProfiles users,
-    ICategoryCatalogue catalogue,
-    TimeProvider clock
+    IUnitOfWork unitOfWork,
+    IStateChangeOperationRepository stateChanges,
+    IVehicleRepository vehicles,
+    IVehicleOperationRepository operations,
+    IOutboxRepository outbox,
+    ISchedulingBlockClient scheduling,
+    IVehicleBlockVerifier blocks,
+    IVehicleAuthorizationService authorization,
+    ICategoryCatalogue catalogue
 ) : IStateChangeProcessor
 {
+    /// <summary>How long one worker owns an operation; another worker may take it over afterwards.</summary>
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
+
+    private const int MaxRetryDelaySeconds = 300;
+    private const int MaxRetryExponent = 8;
+    private const int RetryJitterSeconds = 5;
+
     public async Task<bool> ProcessAsync(WorkItem item, CancellationToken ct)
     {
-        if (!gate.Enabled)
+        if (!scheduling.Enabled)
         {
             return false;
         }
 
-        StateChangeOperation work;
-        var token = Guid.NewGuid();
-        await using (var claim = await store.OpenAsync(item.SchoolId, true, ct))
+        var lease = Guid.NewGuid();
+        var work = await ClaimAsync(item, lease, ct);
+        if (work is null)
         {
-            var row = await claim.FindAsync<StateChangeOperation>(
-                x => x.SchoolId == item.SchoolId && x.OperationId == item.ItemId,
-                ct
-            );
-            var now = await claim.NowAsync(ct);
-            if (row is null || VehicleRules.Terminal(row.Status) || row.NextAttemptAt > now || row.LeaseUntil > now)
-            {
-                return false;
-            }
-
-            row.LeaseToken = token;
-            row.LeaseUntil = now.AddMinutes(2);
-            row.Attempts++;
-            row.UpdatedAt = now;
-            await claim.CommitAsync(ct);
-            // Sessions return detached values after disposal. Keep a stable work snapshot.
-            work = JsonSerializer.Deserialize<StateChangeOperation>(JsonSerializer.Serialize(row))!;
+            return false;
         }
 
         var step = work.Status == SagaStatus.NeedsRecovery ? work.ResumeStatus : work.Status;
@@ -46,316 +45,251 @@ public sealed class StateChangeProcessor(
             .Start();
         try
         {
-            switch (step)
-            {
-                case SagaStatus.Pending:
-                    await Save(
-                        item,
-                        token,
-                        (row, _, _) =>
-                            row.Status =
-                                row.OperationType == StateChangeType.Deactivate
-                                    ? SagaStatus.Blocking
-                                    : SagaStatus.ApplyingVehicleState,
-                        ct
-                    );
-                    break;
-                case SagaStatus.Blocking:
-                    await BlockSchedulingAsync(work, item, token, ct);
-                    break;
-                case SagaStatus.SchedulingBlocked:
-                    await Save(item, token, (row, _, _) => row.Status = SagaStatus.ApplyingVehicleState, ct);
-                    break;
-                case SagaStatus.ApplyingVehicleState:
-                    await ApplyVehicleStateAsync(work, item, token, ct);
-                    break;
-                case SagaStatus.ReleasingBlock:
-                    await ReleaseSchedulingBlockAsync(work, item, token, ct);
-                    break;
-                default:
-                    throw new ServiceUnavailableException(ErrorMessages.UnknownStateChangeStep);
-            }
-
+            await RunStepAsync(step, work, item, lease, ct);
             VehicleTelemetry.SagaSteps.Add(1, new KeyValuePair<string, object?>("step", step.ToString()));
         }
-        catch (Exception e) when (!ct.IsCancellationRequested)
+        catch (Exception failure) when (!ct.IsCancellationRequested)
         {
-            await HandleFailureAsync(work, item, token, step, e, ct);
+            await HandleFailureAsync(work, item, lease, step, failure, ct);
         }
 
         return true;
     }
 
-    private static void CheckBlock(StateChangeOperation work, BlockResult result)
+    /// <summary>
+    /// Takes the operation for this worker. Returns the operation as it was stored, or null when it is finished, not
+    /// due yet or owned by another worker.
+    /// </summary>
+    private async Task<StateChangeOperation?> ClaimAsync(WorkItem item, Guid lease, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
+        var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct);
+        var now = await unitOfWork.GetDatabaseTimeAsync(ct);
         if (
-            result.OperationId != work.OperationId
-            || result.VehicleId != work.VehicleId
-            || result.Status is not ("Active" or "Rejected")
-            || result.Status == "Active" && (result.BlockId is null || result.BlockId == Guid.Empty)
-            || result.Status == "Rejected" && result.BlockId.HasValue
+            operation is null
+            || IsFinished(operation.Status)
+            || operation.NextAttemptAt > now
+            || operation.LeaseUntil > now
         )
         {
-            throw new ServiceUnavailableException(ErrorMessages.InvalidBlockOutcome);
+            return null;
         }
+
+        operation.LeaseToken = lease;
+        operation.LeaseUntil = now + LeaseDuration;
+        operation.Attempts++;
+        operation.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return operation;
     }
 
-    private async Task Save(
+    private Task RunStepAsync(
+        SagaStatus step,
+        StateChangeOperation work,
         WorkItem item,
         Guid lease,
-        Action<StateChangeOperation, IVehicleSession, DateTimeOffset> action,
         CancellationToken ct
     )
     {
-        await using var s = await store.OpenAsync(item.SchoolId, true, ct);
-        var row = await s.FindAsync<StateChangeOperation>(
-            x => x.SchoolId == item.SchoolId && x.OperationId == item.ItemId,
-            ct
-        ) ?? throw new NotFoundException();
-        var now = await s.NowAsync(ct);
-        if (row.LeaseToken != lease || row.LeaseUntil <= now)
+        return step switch
         {
-            return;
-        }
-
-        action(row, s, now);
-        row.UpdatedAt = now;
-        row.LeaseToken = null;
-        row.LeaseUntil = null;
-        if (row.Status != SagaStatus.NeedsRecovery)
-        {
-            row.NextAttemptAt = now;
-            if (row.Status != SagaStatus.Rejected && !Compensating(row))
-            {
-                row.ErrorCode = null;
-            }
-        }
-
-        await s.CommitAsync(ct);
+            SagaStatus.Pending => SaveAsync(
+                item,
+                lease,
+                (operation, _) =>
+                    operation.Status =
+                        operation.OperationType == StateChangeType.Deactivate
+                            ? SagaStatus.Blocking
+                            : SagaStatus.ApplyingVehicleState,
+                ct
+            ),
+            SagaStatus.Blocking => BlockSchedulingAsync(work, item, lease, ct),
+            SagaStatus.SchedulingBlocked => SaveAsync(
+                item,
+                lease,
+                (operation, _) => operation.Status = SagaStatus.ApplyingVehicleState,
+                ct
+            ),
+            SagaStatus.ApplyingVehicleState => ApplyVehicleStateAsync(work, item, lease, ct),
+            SagaStatus.ReleasingBlock => ReleaseSchedulingBlockAsync(work, item, lease, ct),
+            _ => throw new ServiceUnavailableException(ErrorMessages.UnknownStateChangeStep),
+        };
     }
 
-    private async Task Apply(
-        WorkItem item,
-        Guid lease,
-        StateChangeOperation basis,
-        DateTimeOffset validUntil,
-        CancellationToken ct
-    )
+    private async Task BlockSchedulingAsync(StateChangeOperation work, WorkItem item, Guid lease, CancellationToken ct)
     {
-        await using var s = await store.OpenAsync(item.SchoolId, true, ct);
-        var row = await s.FindAsync<StateChangeOperation>(
-            x => x.SchoolId == item.SchoolId && x.OperationId == item.ItemId,
-            ct
-        ) ?? throw new NotFoundException();
-        var now = await s.NowAsync(ct);
-        if (row.LeaseToken != lease || row.LeaseUntil <= now)
-        {
-            return;
-        }
-
-        if (validUntil <= now)
-        {
-            throw new ServiceUnavailableException();
-        }
-
-        var vehicle = await s.FindAsync<Vehicle>(x => x.SchoolId == item.SchoolId && x.VehicleId == row.VehicleId, ct)
-            ?? throw new NotFoundException();
-        VehicleRules.Match(basis.ExpectedVehicleRevision, vehicle.Revision);
-        var categories = await s.ListAsync<VehicleCategory>(
-            x => x.SchoolId == item.SchoolId && x.VehicleId == row.VehicleId,
-            ct
-        );
-        VehicleRules.Categories(categories.Select(x => x.CategoryCode).ToArray(), catalogue);
-        var expected = row.OperationType == StateChangeType.Deactivate ? VehicleStatus.Active : VehicleStatus.Inactive;
-        if (vehicle.Status != expected)
-        {
-            throw new UnprocessableEntityException(ErrorMessages.InvalidStateTransition);
-        }
-
-        vehicle.Status =
-            row.OperationType == StateChangeType.Deactivate ? VehicleStatus.Inactive : VehicleStatus.Active;
-        vehicle.Revision++;
-        vehicle.UpdatedAt = now;
-        row.ResultVehicleStatus = vehicle.Status;
-        row.Status =
-            row.OperationType == StateChangeType.Reactivate && row.BlockId.HasValue
-                ? SagaStatus.ReleasingBlock
-                : SagaStatus.Completed;
-        row.LeaseToken = null;
-        row.LeaseUntil = null;
-        row.NextAttemptAt = now;
-        row.UpdatedAt = now;
-        row.ErrorCode = null;
-        s.Add(
-            new VehicleOperation
-            {
-                OperationId = row.OperationId,
-                SchoolId = row.SchoolId,
-                VehicleId = row.VehicleId,
-                ActorUserId = row.ActorUserId,
-                Channel = Channel.Web,
-                CommandName = row.OperationType.ToString(),
-                RequestFingerprint = row.Fingerprint,
-                ExpectedVehicleRevision = row.ExpectedVehicleRevision,
-                ResultingVehicleRevision = vehicle.Revision,
-                Reason = row.Reason,
-                RecordedAt = now,
-            }
-        );
-        var eventType = vehicle.Status == VehicleStatus.Active ? "VehicleActivated" : "VehicleDeactivated";
-        var payload =
-            vehicle.Status == VehicleStatus.Active
-                ? JsonSerializer.Serialize(
-                    new
-                    {
-                        schoolId = row.SchoolId,
-                        branchId = vehicle.BranchId,
-                        vehicleId = row.VehicleId,
-                        effectiveAt = now,
-                    },
-                    VehicleRules.Json
-                )
-                : JsonSerializer.Serialize(
-                    new
-                    {
-                        schoolId = row.SchoolId,
-                        branchId = vehicle.BranchId,
-                        vehicleId = row.VehicleId,
-                        effectiveAt = now,
-                        reason = row.Reason,
-                    },
-                    VehicleRules.Json
-                );
-        s.Add(
-            new OutboxMessage
-            {
-                MessageId = Guid.NewGuid(),
-                SchoolId = row.SchoolId,
-                VehicleId = row.VehicleId,
-                EventType = eventType,
-                AggregateVersion = vehicle.Revision,
-                PayloadJson = payload,
-                CorrelationId = row.CorrelationId,
-                OccurredAt = now,
-                NextAttemptAt = now,
-            }
-        );
-        await s.CommitAsync(ct);
-    }
-
-    private async Task BlockSchedulingAsync(StateChangeOperation work, WorkItem item, Guid token, CancellationToken ct)
-    {
-        var result = await gate.OutcomeAsync(work.SchoolId, work.OperationId, ct)
-            ?? await gate.BlockAsync(work.SchoolId, work.OperationId, work.VehicleId, ct);
-        CheckBlock(work, result);
-        await Save(
+        // Scheduling is asked first whether the block command already arrived: a repeated step must not block twice.
+        var result = await scheduling.FindOutcomeAsync(work.SchoolId, work.OperationId, ct)
+            ?? await scheduling.BlockAsync(work.SchoolId, work.OperationId, work.VehicleId, ct);
+        RequireBlockOutcome(work, result);
+        await SaveAsync(
             item,
-            token,
-            (row, _, _) =>
+            lease,
+            (operation, _) =>
             {
-                if (result.Status == "Rejected")
+                if (result.Status == BlockStatuses.Rejected)
                 {
-                    row.Status = SagaStatus.Rejected;
-                    row.ErrorCode = result.ErrorCode ?? StateChangeFailureCodes.SchedulingConflict;
+                    operation.Status = SagaStatus.Rejected;
+                    operation.ErrorCode = result.ErrorCode ?? StateChangeFailureCodes.SchedulingConflict;
                 }
                 else
                 {
-                    row.BlockId = result.BlockId;
-                    row.BlockOperationId = work.OperationId;
-                    row.Status = SagaStatus.SchedulingBlocked;
+                    operation.BlockId = result.BlockId;
+                    operation.BlockOperationId = work.OperationId;
+                    operation.Status = SagaStatus.SchedulingBlocked;
                 }
             },
             ct
         );
     }
 
+    private static void RequireBlockOutcome(StateChangeOperation work, BlockResult result)
+    {
+        if (
+            result.OperationId != work.OperationId
+            || result.VehicleId != work.VehicleId
+            || result.Status is not (BlockStatuses.Active or BlockStatuses.Rejected)
+            || result.Status == BlockStatuses.Active && (result.BlockId is null || result.BlockId == Guid.Empty)
+            || result.Status == BlockStatuses.Rejected && result.BlockId.HasValue
+        )
+        {
+            throw new ServiceUnavailableException(ErrorMessages.InvalidBlockOutcome);
+        }
+    }
+
     private async Task ApplyVehicleStateAsync(
         StateChangeOperation work,
         WorkItem item,
-        Guid token,
+        Guid lease,
         CancellationToken ct
     )
     {
-        var query = new VehicleAuthorityRequest(work.SchoolId, work.BranchId, work.ActorUserId);
-        await users.RequireActiveAsync(work.ActorUserId, ct);
-        var validUntil = VehicleRules.Authority(query, await authority.ValidateAsync(query, ct), clock.GetUtcNow());
+        // The administrator who asked for the change must still be allowed to make it.
+        var validUntil = await authorization.ConfirmAdministratorAsync(
+            work.SchoolId,
+            work.BranchId,
+            work.ActorUserId,
+            ct
+        );
         if (work.OperationType == StateChangeType.Deactivate || work.BlockId.HasValue)
         {
-            if (work.BlockOperationId is not Guid owningOperation)
+            if (work.BlockOperationId is not Guid owningOperationId)
             {
                 throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
             }
 
-            var block = await gate.OutcomeAsync(work.SchoolId, owningOperation, ct);
-            if (
-                block?.Status != "Active"
-                || block.BlockId != work.BlockId
-                || block.OperationId != owningOperation
-                || block.VehicleId != work.VehicleId
-            )
-            {
-                throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
-            }
+            await blocks.RequireActiveBlockAsync(work.SchoolId, work.VehicleId, owningOperationId, work.BlockId, ct);
         }
 
-        await Apply(item, token, work, validUntil, ct);
+        await ChangeVehicleStatusAsync(item, lease, work, validUntil, ct);
     }
 
-    /// <summary>A deactivation only reaches the release step to undo its own block after the vehicle change failed for good.</summary>
-    private static bool Compensating(StateChangeOperation row) =>
-        row.OperationType == StateChangeType.Deactivate && row.Status == SagaStatus.ReleasingBlock;
+    /// <summary>Changes the status of the vehicle, writes the journal entry and the event, and moves the operation on.</summary>
+    private async Task ChangeVehicleStatusAsync(
+        WorkItem item,
+        Guid lease,
+        StateChangeOperation work,
+        DateTimeOffset authorityValidUntil,
+        CancellationToken ct
+    )
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
+        var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
+        var now = await unitOfWork.GetDatabaseTimeAsync(ct);
+        if (!OwnsLease(operation, lease, now))
+        {
+            return;
+        }
+
+        if (authorityValidUntil <= now)
+        {
+            throw new ServiceUnavailableException();
+        }
+
+        var vehicle = await vehicles.FindAsync(item.SchoolId, operation.VehicleId, ct) ?? throw new NotFoundException();
+        VehicleCommandValidator.RequireCurrentRevision(work.ExpectedVehicleRevision, vehicle.Revision);
+        var categories = await vehicles.ListCategoriesAsync(item.SchoolId, operation.VehicleId, ct);
+        VehicleCommandValidator.NormalizeCategories(categories.Select(x => x.CategoryCode).ToArray(), catalogue);
+        var deactivating = operation.OperationType == StateChangeType.Deactivate;
+        if (vehicle.Status != (deactivating ? VehicleStatus.Active : VehicleStatus.Inactive))
+        {
+            throw new UnprocessableEntityException(ErrorMessages.InvalidStateTransition);
+        }
+
+        vehicle.Status = deactivating ? VehicleStatus.Inactive : VehicleStatus.Active;
+        vehicle.Revision++;
+        vehicle.UpdatedAt = now;
+        operation.ResultVehicleStatus = vehicle.Status;
+        // A reactivated vehicle still has to give its block back to Scheduling.
+        operation.Status =
+            !deactivating && operation.BlockId.HasValue ? SagaStatus.ReleasingBlock : SagaStatus.Completed;
+        operation.LeaseToken = null;
+        operation.LeaseUntil = null;
+        operation.NextAttemptAt = now;
+        operation.UpdatedAt = now;
+        operation.ErrorCode = null;
+        operations.Add(
+            new VehicleOperation
+            {
+                OperationId = operation.OperationId,
+                SchoolId = operation.SchoolId,
+                VehicleId = operation.VehicleId,
+                ActorUserId = operation.ActorUserId,
+                Channel = Channel.Web,
+                CommandName = operation.OperationType.ToString(),
+                RequestFingerprint = operation.Fingerprint,
+                ExpectedVehicleRevision = operation.ExpectedVehicleRevision,
+                ResultingVehicleRevision = vehicle.Revision,
+                Reason = operation.Reason,
+                RecordedAt = now,
+            }
+        );
+        outbox.Add(VehicleStatusChangedEventFactory.Create(operation, vehicle, now));
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
 
     private async Task ReleaseSchedulingBlockAsync(
         StateChangeOperation work,
         WorkItem item,
-        Guid token,
+        Guid lease,
         CancellationToken ct
     )
     {
-        if (work.BlockId is not Guid blockId || work.BlockOperationId is not Guid blockOperation)
+        if (work.BlockId is not Guid blockId || work.BlockOperationId is not Guid blockOperationId)
         {
             throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
         }
 
+        // A deactivation reaches this step only to give back its own block after the vehicle change failed for good.
         var compensating = work.OperationType == StateChangeType.Deactivate;
-        if (compensating)
+        if (compensating && !await IsVehicleActiveAsync(item.SchoolId, work.VehicleId, ct))
         {
-            // The block is released only while the vehicle is verifiably still active; an applied deactivation keeps it.
-            Vehicle vehicle;
-            await using (var s = await store.OpenAsync(item.SchoolId, false, ct))
-            {
-                vehicle = await s.FindAsync<Vehicle>(
-                    x => x.SchoolId == item.SchoolId && x.VehicleId == work.VehicleId,
-                    ct
-                ) ?? throw new NotFoundException();
-            }
-
-            if (vehicle.Status != VehicleStatus.Active)
-            {
-                await Save(
-                    item,
-                    token,
-                    (row, _, _) =>
-                    {
-                        row.Status = SagaStatus.Completed;
-                        row.ErrorCode = null;
-                    },
-                    ct
-                );
-                return;
-            }
+            // The deactivation was applied after all: the block must stay.
+            await SaveAsync(
+                item,
+                lease,
+                (operation, _) =>
+                {
+                    operation.Status = SagaStatus.Completed;
+                    operation.ErrorCode = null;
+                },
+                ct
+            );
+            return;
         }
 
-        var release = await gate.ReleaseAsync(
+        var release = await scheduling.ReleaseAsync(
             work.SchoolId,
             blockId,
-            blockOperation,
+            blockOperationId,
             work.ReleaseOperationId,
-            compensating ? "CompensateFailedTransition" : "Reactivated",
+            compensating ? BlockReleaseReasons.CompensateFailedTransition : BlockReleaseReasons.Reactivated,
             ct
         );
         if (
-            release.Status != "Released"
+            release.Status != BlockStatuses.Released
             || release.BlockId != blockId
             || release.VehicleId != work.VehicleId
             || release.OperationId != work.ReleaseOperationId
@@ -364,52 +298,114 @@ public sealed class StateChangeProcessor(
             throw new ServiceUnavailableException(ErrorMessages.BlockReleaseUncertain);
         }
 
-        await Save(
+        await SaveAsync(
             item,
-            token,
-            (row, _, _) => row.Status = compensating ? SagaStatus.Rejected : SagaStatus.Completed,
+            lease,
+            (operation, _) => operation.Status = compensating ? SagaStatus.Rejected : SagaStatus.Completed,
             ct
         );
+    }
+
+    private async Task<bool> IsVehicleActiveAsync(Guid schoolId, Guid vehicleId, CancellationToken ct)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(schoolId, write: false, ct);
+        var vehicle = await vehicles.FindAsync(schoolId, vehicleId, ct) ?? throw new NotFoundException();
+        return vehicle.Status == VehicleStatus.Active;
     }
 
     private async Task HandleFailureAsync(
         StateChangeOperation work,
         WorkItem item,
-        Guid token,
+        Guid lease,
         SagaStatus step,
-        Exception e,
+        Exception failure,
         CancellationToken ct
     )
     {
-        var code = StateChangeFailureCodes.From(e);
-        await Save(
+        var code = StateChangeFailureCodes.From(failure);
+        await SaveAsync(
             item,
-            token,
-            (row, _, now) =>
+            lease,
+            (operation, now) =>
             {
-                // A refusal that no retry can change (the actor lost the right, the transition is invalid) ends the operation.
-                // Nothing was changed yet at this step: a reactivation is simply rejected and keeps the block of the inactive
-                // vehicle, while a deactivation first gives back the block it acquired (ADR-007, CompensateFailedTransition).
+                // A refusal that no retry can change (the actor lost the right, the transition is invalid) ends the
+                // operation. Nothing was changed yet at this step: a reactivation is simply rejected and keeps the
+                // block of the inactive vehicle, while a deactivation first gives back the block it acquired
+                // (ADR-007, CompensateFailedTransition).
                 var final =
-                    step == SagaStatus.ApplyingVehicleState && e is ForbiddenException or UnprocessableEntityException;
+                    step == SagaStatus.ApplyingVehicleState
+                    && failure is ForbiddenException or UnprocessableEntityException;
                 var compensate = final && work.OperationType == StateChangeType.Deactivate && work.BlockId.HasValue;
-                row.Status =
+                operation.Status =
                     compensate ? SagaStatus.ReleasingBlock
                     : final ? SagaStatus.Rejected
                     : SagaStatus.NeedsRecovery;
-                row.ResumeStatus = compensate ? SagaStatus.ReleasingBlock : step;
+                operation.ResumeStatus = compensate ? SagaStatus.ReleasingBlock : step;
                 // An interrupted compensation keeps the reason the deactivation failed for.
                 if (!(step == SagaStatus.ReleasingBlock && work.OperationType == StateChangeType.Deactivate))
                 {
-                    row.ErrorCode = code;
+                    operation.ErrorCode = code;
                 }
 
-                row.NextAttemptAt = now.AddSeconds(
-                    Math.Min(300, Math.Pow(2, Math.Min(row.Attempts, 8))) + Random.Shared.Next(0, 5)
+                operation.NextAttemptAt = now.AddSeconds(
+                    Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(operation.Attempts, MaxRetryExponent)))
+                        + Random.Shared.Next(0, RetryJitterSeconds)
                 );
             },
             ct
         );
         VehicleTelemetry.RecoveryAttempts.Add(1, new KeyValuePair<string, object?>("code", code));
+    }
+
+    /// <summary>
+    /// Stores the result of a step and gives the operation back. Nothing is stored when the lease was lost in the
+    /// meantime: another worker owns the operation then.
+    /// </summary>
+    private async Task SaveAsync(
+        WorkItem item,
+        Guid lease,
+        Action<StateChangeOperation, DateTimeOffset> change,
+        CancellationToken ct
+    )
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
+        var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
+        var now = await unitOfWork.GetDatabaseTimeAsync(ct);
+        if (!OwnsLease(operation, lease, now))
+        {
+            return;
+        }
+
+        change(operation, now);
+        operation.UpdatedAt = now;
+        operation.LeaseToken = null;
+        operation.LeaseUntil = null;
+        if (operation.Status != SagaStatus.NeedsRecovery)
+        {
+            operation.NextAttemptAt = now;
+            if (operation.Status != SagaStatus.Rejected && !IsCompensating(operation))
+            {
+                operation.ErrorCode = null;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private static bool OwnsLease(StateChangeOperation operation, Guid lease, DateTimeOffset now)
+    {
+        return operation.LeaseToken == lease && operation.LeaseUntil > now;
+    }
+
+    private static bool IsFinished(SagaStatus status)
+    {
+        return status is SagaStatus.Completed or SagaStatus.Rejected;
+    }
+
+    /// <summary>A deactivation is in the release step only to undo its own block.</summary>
+    private static bool IsCompensating(StateChangeOperation operation)
+    {
+        return operation.OperationType == StateChangeType.Deactivate && operation.Status == SagaStatus.ReleasingBlock;
     }
 }

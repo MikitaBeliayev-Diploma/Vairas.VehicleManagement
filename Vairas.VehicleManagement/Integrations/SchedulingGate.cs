@@ -4,13 +4,13 @@ public sealed class SchedulingGate(
     IDependencyTransport transport,
     IOptions<DependencyOptions> dependenciesSettings,
     IOptions<SchedulingOptions> optionsSettings
-) : ISchedulingGate
+) : ISchedulingBlockClient
 {
     private readonly SchedulingOptions options = optionsSettings.Value;
     private readonly DependencyOptions dependencies = dependenciesSettings.Value;
     public bool Enabled => options.Enabled;
 
-    public async Task<BlockResult?> OutcomeAsync(Guid school, Guid operation, CancellationToken ct)
+    public async Task<BlockResult?> FindOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
         RequireEnabled();
         using var response = await transport.RequestAsync(
@@ -40,7 +40,7 @@ public sealed class SchedulingGate(
         );
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
-            return await OutcomeAsync(school, operation, ct)
+            return await FindOutcomeAsync(school, operation, ct)
                 ?? throw new ServiceUnavailableException(ErrorMessages.BlockOutcomeUnknown);
         }
 
@@ -98,7 +98,7 @@ public sealed class SchedulingGate(
 
         try
         {
-            return await response.Content.ReadFromJsonAsync<BlockResult>(VehicleRules.Json, ct)
+            return await response.Content.ReadFromJsonAsync<BlockResult>(StoredJson.Options, ct)
                 ?? throw new ServiceUnavailableException();
         }
         catch (JsonException)

@@ -12,12 +12,16 @@ if (args.Contains("--migrate"))
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddJsonLogging();
+
+var connectionString = builder.Configuration.GetConnectionString("VehicleManagement")
+    ?? throw new InvalidOperationException("Connection string 'VehicleManagement' is not configured.");
 builder
-    .Services.AddVehicleOptions(builder.Configuration)
+    .Services.AddBusiness()
+    .AddPersistence(connectionString)
+    .AddVehicleOptions(builder.Configuration)
     .AddStrictJsonSerialization()
     .AddExceptionHandling()
     .AddOpenApiDocument()
-    .AddVehicleDatabase()
     .AddVehicleServices()
     .AddDependencyHttpClients()
     .AddMessageBroker()

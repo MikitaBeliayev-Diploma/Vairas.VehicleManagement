@@ -3,6 +3,7 @@ namespace Vairas.VehicleManagement.Security.Actors;
 public sealed class VehicleActorFactory(
     IDependencyTransport transport,
     IOptions<DependencyOptions> optionsSettings,
+    IVehicleAuthorizationService authorization,
     TimeProvider clock
 ) : IVehicleActorFactory
 {
@@ -69,7 +70,7 @@ public sealed class VehicleActorFactory(
             profile.UserId,
             session.ValidUntil < started.AddSeconds(30) ? session.ValidUntil : started.AddSeconds(30)
         );
-        VehicleRules.Fresh(actor, clock.GetUtcNow());
+        authorization.RequireValidSession(actor, clock.GetUtcNow());
         return actor;
     }
 

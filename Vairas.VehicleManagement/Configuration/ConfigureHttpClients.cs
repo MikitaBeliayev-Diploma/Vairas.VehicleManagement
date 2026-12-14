@@ -11,10 +11,10 @@ public static class ConfigureHttpClients
             .AddHttpMessageHandler<DependencyCorrelationHandler>();
         services.AddSingleton<IWorkloadTokens, WorkloadTokens>();
         services.AddScoped<IDependencyTransport, DependencyTransport>();
-        services.AddScoped<ISchoolAuthority, SchoolAuthorityClient>();
-        services.AddScoped<IUserProfiles, UserProfilesClient>();
+        services.AddScoped<ISchoolAuthorityClient, SchoolAuthorityClient>();
+        services.AddScoped<IUserProfileClient, UserProfilesClient>();
         services.AddScoped<IVehicleActorFactory, VehicleActorFactory>();
-        services.AddScoped<ISchedulingGate, SchedulingGate>();
+        services.AddScoped<ISchedulingBlockClient, SchedulingGate>();
         return services;
     }
 }

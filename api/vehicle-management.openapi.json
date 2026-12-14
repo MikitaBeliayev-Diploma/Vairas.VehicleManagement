@@ -1453,17 +1453,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
                 }
               }
             }
@@ -1599,17 +1599,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
                 }
               }
             }
@@ -2018,7 +2018,7 @@
           "NeedsRecovery"
         ]
       },
-      "SchedulingVehicleSnapshot": {
+      "SchedulingVehicleSnapshotResponse": {
         "required": [
           "vehicleId",
           "schoolId",
@@ -2300,7 +2300,7 @@
         },
         "description": "Bounded vehicle page with an exclusive UUID cursor."
       },
-      "VehicleOwnershipSnapshot": {
+      "VehicleOwnershipSnapshotResponse": {
         "required": [
           "vehicleId",
           "schoolId",

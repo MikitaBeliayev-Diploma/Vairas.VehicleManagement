@@ -65,7 +65,7 @@ public sealed class PostgresApiTests
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body, options: VehicleRules.Json);
+            request.Content = JsonContent.Create(body, options: StoredJson.Options);
         }
 
         if (key is not null)
@@ -90,7 +90,7 @@ public sealed class PostgresApiTests
             Is.EqualTo(HttpStatusCode.Created),
             await response.Content.ReadAsStringAsync()
         );
-        return (await response.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        return (await response.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
     }
 
     [Test]
@@ -100,7 +100,7 @@ public sealed class PostgresApiTests
         var key = Guid.NewGuid().ToString("D");
         using var first = await Send(HttpMethod.Post, Collection, request, key);
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created), await first.Content.ReadAsStringAsync());
-        var created = (await first.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var created = (await first.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(created.Resource.Categories, Is.EqualTo(new[] { "B" }));
         Assert.That(first.Headers.Location, Is.Not.Null);
         Assert.That(
@@ -110,7 +110,7 @@ public sealed class PostgresApiTests
         );
         using var replay = await Send(HttpMethod.Post, Collection, request, key);
         Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var saved = (await replay.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var saved = (await replay.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(saved.OperationId, Is.EqualTo(created.OperationId));
         Assert.That(saved.Replayed, Is.True);
         using var changed = await Send(HttpMethod.Post, Collection, request with { Model = "Other" }, key);
@@ -140,7 +140,7 @@ public sealed class PostgresApiTests
         );
         Assert.That(categories.StatusCode, Is.EqualTo(HttpStatusCode.OK), await categories.Content.ReadAsStringAsync());
         Assert.That(
-            (await categories.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!.Resource.Categories,
+            (await categories.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!.Resource.Categories,
             Is.EqualTo(new[] { "BE" })
         );
     }
@@ -161,7 +161,7 @@ public sealed class PostgresApiTests
             foreach (var response in responses)
             {
                 ids.Add(
-                    (await response.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!.Resource.VehicleId
+                    (await response.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!.Resource.VehicleId
                 );
             }
 
@@ -265,9 +265,11 @@ public sealed class PostgresApiTests
             )
         );
         await using var scope = env.Factory.Services.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<IVehicleStore>();
-        await using var foreign = await store.OpenAsync(Guid.NewGuid(), false, default);
-        Assert.That(await foreign.FindAsync<Vehicle>(x => x.VehicleId == created.Resource.VehicleId, default), Is.Null);
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await using var foreign = await unitOfWork.BeginTransactionAsync(Guid.NewGuid(), write: false, default);
+        // The query does not filter by school on purpose: only row-level security may hide the row.
+        var vehicles = scope.ServiceProvider.GetRequiredService<VehicleDbContext>().Vehicles;
+        Assert.That(await vehicles.SingleOrDefaultAsync(x => x.VehicleId == created.Resource.VehicleId), Is.Null);
     }
 
     [Test]
@@ -307,16 +309,16 @@ public sealed class PostgresApiTests
             Is.EqualTo(HttpStatusCode.Accepted),
             await accepted.Content.ReadAsStringAsync()
         );
-        var operation = (await accepted.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!;
+        var operation = (await accepted.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!;
         Assert.That(accepted.Headers.Location!.IsAbsoluteUri, Is.False);
         await using (var scope = env.Factory.Services.CreateAsyncScope())
         {
-            var store = scope.ServiceProvider.GetRequiredService<IVehicleStore>();
+            var queue = scope.ServiceProvider.GetRequiredService<IWorkQueueRepository>();
             Assert.That(
-                await store.DueAsync(false, 25, default),
+                await queue.ListDueStateChangesAsync(25, default),
                 Does.Contain(new WorkItem(env.School, operation.OperationId))
             );
-            Assert.That((await store.HealthAsync(default)).PendingSagas, Is.GreaterThanOrEqualTo(1));
+            Assert.That((await queue.GetHealthAsync(default)).PendingSagas, Is.GreaterThanOrEqualTo(1));
         }
         for (var i = 0; i < 2; i++)
         {
@@ -330,7 +332,7 @@ public sealed class PostgresApiTests
         }
         using var status = await env.Client.GetAsync(accepted.Headers.Location);
         Assert.That(
-            (await status.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!.Status,
+            (await status.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!.Status,
             Is.EqualTo(SagaStatus.Completed)
         );
         await using var db = env.Db(true);
@@ -343,12 +345,12 @@ public sealed class PostgresApiTests
         Assert.That(message.AggregateVersion, Is.EqualTo(2));
         await using (var scope = env.Factory.Services.CreateAsyncScope())
         {
-            var store = scope.ServiceProvider.GetRequiredService<IVehicleStore>();
+            var queue = scope.ServiceProvider.GetRequiredService<IWorkQueueRepository>();
             Assert.That(
-                await store.DueAsync(true, 25, default),
+                await queue.ListDueOutboxMessagesAsync(25, default),
                 Does.Contain(new WorkItem(env.School, message.MessageId))
             );
-            Assert.That((await store.HealthAsync(default)).PendingOutbox, Is.GreaterThanOrEqualTo(1));
+            Assert.That((await queue.GetHealthAsync(default)).PendingOutbox, Is.GreaterThanOrEqualTo(1));
         }
         Assert.That(
             (await db.Set<VehicleOperation>().CountAsync(x => x.VehicleId == created.Resource.VehicleId)),
@@ -372,7 +374,7 @@ public sealed class PostgresApiTests
         using var permitted = await Send(HttpMethod.Get, path, token: env.Token(true));
         Assert.That(permitted.StatusCode, Is.EqualTo(HttpStatusCode.OK), await permitted.Content.ReadAsStringAsync());
         Assert.That(
-            (await permitted.Content.ReadFromJsonAsync<VehicleEligibilityResponse>(VehicleRules.Json))!.Eligible,
+            (await permitted.Content.ReadFromJsonAsync<VehicleEligibilityResponse>(StoredJson.Options))!.Eligible,
             Is.False
         );
         using var publicWorkload = await Send(HttpMethod.Get, Collection, token: env.Token(true));

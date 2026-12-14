@@ -233,7 +233,7 @@ public sealed class StateChangeSagaApiTests
         using var changed = await ReplaceCategoriesAsync(id, ["BE"]);
 
         Assert.That(changed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await changed.Content.ReadAsStringAsync());
-        var body = (await changed.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var body = (await changed.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(body.Resource.Categories, Is.EqualTo(new[] { "BE" }));
     }
 
@@ -246,17 +246,17 @@ public sealed class StateChangeSagaApiTests
         var key = Guid.NewGuid().ToString("D");
         using var first = await Send(HttpMethod.Post, path, request, key);
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Accepted), await first.Content.ReadAsStringAsync());
-        var accepted = (await first.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!;
+        var accepted = (await first.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!;
 
         using var replay = await Send(HttpMethod.Post, path, request, key);
         Assert.That(replay.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
         Assert.That(
-            (await replay.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!.OperationId,
+            (await replay.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!.OperationId,
             Is.EqualTo(accepted.OperationId)
         );
         using var read = await Send(HttpMethod.Get, first.Headers.Location!.ToString());
         Assert.That(
-            (await read.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!.Status,
+            (await read.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!.Status,
             Is.EqualTo(SagaStatus.Pending)
         );
         using (var categories = await ReplaceCategoriesAsync(id, ["BE"]))
@@ -286,7 +286,7 @@ public sealed class StateChangeSagaApiTests
         using var finished = await Send(HttpMethod.Post, path, request, key);
         Assert.That(finished.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(
-            (await finished.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!.Status,
+            (await finished.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!.Status,
             Is.EqualTo(SagaStatus.Completed)
         );
     }
@@ -358,10 +358,10 @@ public sealed class StateChangeSagaApiTests
         var key = Guid.NewGuid().ToString("D");
         using var assigned = await ReplaceTeachersAsync(id, [teacher], key, 1);
         Assert.That(assigned.StatusCode, Is.EqualTo(HttpStatusCode.OK), await assigned.Content.ReadAsStringAsync());
-        var body = (await assigned.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var body = (await assigned.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(body.Resource.TeacherAssignments.Single().SchoolMembershipId, Is.EqualTo(membership));
         using var replay = await ReplaceTeachersAsync(id, [teacher], key, 1);
-        Assert.That((await replay.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!.Replayed, Is.True);
+        Assert.That((await replay.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!.Replayed, Is.True);
 
         await FinishAsync(await ChangeAsync(id, StateChangeType.Reactivate));
         Assert.That(await EligibleAsync(id, teacher), Is.True);
@@ -383,11 +383,11 @@ public sealed class StateChangeSagaApiTests
         var next = Guid.NewGuid();
         env.Authority.Memberships[teacher] = next;
         using var second = await ReplaceTeachersAsync(id, [teacher]);
-        var rebound = (await second.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var rebound = (await second.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(rebound.Resource.TeacherAssignments.Single().SchoolMembershipId, Is.EqualTo(next));
 
         using var third = await ReplaceTeachersAsync(id, []);
-        var emptied = (await third.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!;
+        var emptied = (await third.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!;
         Assert.That(emptied.Resource.TeacherAssignments, Is.Empty);
         Assert.That(emptied.Resource.Revision, Is.EqualTo(4));
     }
@@ -426,7 +426,7 @@ public sealed class StateChangeSagaApiTests
                 Collection + "?limit=1" + (cursor is null ? "" : "&after=" + cursor)
             );
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            var body = (await response.Content.ReadFromJsonAsync<VehicleListResponse>(VehicleRules.Json))!;
+            var body = (await response.Content.ReadFromJsonAsync<VehicleListResponse>(StoredJson.Options))!;
             Assert.That(body.Items, Has.Count.EqualTo(1));
             seen.Add(body.Items[0].VehicleId);
             cursor = body.NextCursor;
@@ -442,7 +442,10 @@ public sealed class StateChangeSagaApiTests
         Assert.That(seen, Is.SupersetOf(created));
 
         using var foreign = await Send(HttpMethod.Get, $"/api/v1/schools/{Guid.NewGuid()}/vehicles");
-        Assert.That((await foreign.Content.ReadFromJsonAsync<VehicleListResponse>(VehicleRules.Json))!.Items, Is.Empty);
+        Assert.That(
+            (await foreign.Content.ReadFromJsonAsync<VehicleListResponse>(StoredJson.Options))!.Items,
+            Is.Empty
+        );
         using var unbounded = await Send(HttpMethod.Get, Collection + "?limit=0");
         Assert.That(unbounded.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         using var missing = await Send(HttpMethod.Get, $"{Collection}/{Guid.NewGuid()}");
@@ -493,7 +496,7 @@ public sealed class StateChangeSagaApiTests
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body, options: VehicleRules.Json);
+            request.Content = JsonContent.Create(body, options: StoredJson.Options);
         }
 
         if (key is not null)
@@ -528,7 +531,7 @@ public sealed class StateChangeSagaApiTests
             Is.EqualTo(HttpStatusCode.Created),
             await response.Content.ReadAsStringAsync()
         );
-        return (await response.Content.ReadFromJsonAsync<MutationResponse>(VehicleRules.Json))!.Resource.VehicleId;
+        return (await response.Content.ReadFromJsonAsync<MutationResponse>(StoredJson.Options))!.Resource.VehicleId;
     }
 
     /// <summary>Requests a state change against the current revision and returns the accepted operation.</summary>
@@ -546,7 +549,7 @@ public sealed class StateChangeSagaApiTests
             Is.EqualTo(HttpStatusCode.Accepted),
             await response.Content.ReadAsStringAsync()
         );
-        return (await response.Content.ReadFromJsonAsync<StateChangeResponse>(VehicleRules.Json))!.OperationId;
+        return (await response.Content.ReadFromJsonAsync<StateChangeResponse>(StoredJson.Options))!.OperationId;
     }
 
     private async Task<HttpResponseMessage> ReplaceCategoriesAsync(Guid vehicle, string[] categories)
@@ -584,7 +587,7 @@ public sealed class StateChangeSagaApiTests
             token: env.Token(true)
         );
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<VehicleEligibilityResponse>(VehicleRules.Json))!.Eligible;
+        return (await response.Content.ReadFromJsonAsync<VehicleEligibilityResponse>(StoredJson.Options))!.Eligible;
     }
 
     /// <summary>Runs one step of the processor, as the background worker does for a due operation.</summary>

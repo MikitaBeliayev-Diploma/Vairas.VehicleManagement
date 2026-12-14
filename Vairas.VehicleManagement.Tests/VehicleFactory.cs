@@ -5,12 +5,13 @@ public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Program.cs reads the connection string before the host is built, so it is given as a host setting.
+        builder.UseSetting("ConnectionStrings:VehicleManagement", environment.RuntimeConnection);
         builder.ConfigureAppConfiguration(
             (_, config) =>
                 config.AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
-                        ["ConnectionStrings:VehicleManagement"] = environment.RuntimeConnection,
                         ["Dependencies:ClientSecret"] = "synthetic-test-credential",
                         ["Authentication:Authority"] = "https://identity.test",
                         ["Authentication:Issuer"] = "https://identity.test",
@@ -26,12 +27,12 @@ public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey 
         builder.ConfigureLogging(logging => logging.AddProvider(environment.ServerLog));
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<ISchoolAuthority>();
-            services.AddSingleton<ISchoolAuthority>(environment.Authority);
-            services.RemoveAll<IUserProfiles>();
-            services.AddSingleton<IUserProfiles>(environment.Users);
-            services.RemoveAll<ISchedulingGate>();
-            services.AddSingleton<ISchedulingGate>(environment.Gate);
+            services.RemoveAll<ISchoolAuthorityClient>();
+            services.AddSingleton<ISchoolAuthorityClient>(environment.Authority);
+            services.RemoveAll<IUserProfileClient>();
+            services.AddSingleton<IUserProfileClient>(environment.Users);
+            services.RemoveAll<ISchedulingBlockClient>();
+            services.AddSingleton<ISchedulingBlockClient>(environment.Gate);
             services.RemoveAll<IEventPublisher>();
             services.AddSingleton<IEventPublisher>(environment.Publisher);
             services.RemoveAll<IVehicleActorFactory>();

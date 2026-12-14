@@ -11,6 +11,9 @@ public sealed class BackgroundWorkers(
     private readonly WorkerOptions options = optionsSettings.Value;
     private static readonly ActivitySource Activity = new(VehicleTelemetry.Name);
 
+    /// <summary>How many due items of each kind one iteration takes.</summary>
+    private const int BatchSize = 25;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Enabled)
@@ -24,8 +27,8 @@ public sealed class BackgroundWorkers(
             try
             {
                 using var scope = scopes.CreateScope();
-                var store = scope.ServiceProvider.GetRequiredService<IVehicleStore>();
-                var health = await store.HealthAsync(stoppingToken);
+                var queue = scope.ServiceProvider.GetRequiredService<IWorkQueueRepository>();
+                var health = await queue.GetHealthAsync(stoppingToken);
                 VehicleTelemetry.Update(health);
                 if (DateTimeOffset.UtcNow >= nextHealthLog)
                 {
@@ -41,7 +44,7 @@ public sealed class BackgroundWorkers(
 
                 if (scheduling.Enabled)
                 {
-                    foreach (var item in await store.DueAsync(false, 25, stoppingToken))
+                    foreach (var item in await queue.ListDueStateChangesAsync(BatchSize, stoppingToken))
                     {
                         using var trace = Activity.StartActivity("vehicle.saga.step");
                         trace?.SetTag("operation.id", item.ItemId);
@@ -53,7 +56,7 @@ public sealed class BackgroundWorkers(
 
                 if (options.OutboxEnabled)
                 {
-                    foreach (var item in await store.DueAsync(true, 25, stoppingToken))
+                    foreach (var item in await queue.ListDueOutboxMessagesAsync(BatchSize, stoppingToken))
                     {
                         await scope
                             .ServiceProvider.GetRequiredService<IOutboxDispatcher>()

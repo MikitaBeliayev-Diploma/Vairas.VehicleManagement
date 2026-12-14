@@ -1,6 +1,6 @@
 namespace Vairas.VehicleManagement.Tests;
 
-public sealed class TestGate : ISchedulingGate
+public sealed class TestGate : ISchedulingBlockClient
 {
     public bool Enabled { get; set; } = true;
     public bool Reject { get; set; }
@@ -15,7 +15,7 @@ public sealed class TestGate : ISchedulingGate
     // Like Scheduling, an outcome is only visible inside the school that owns the command.
     private readonly Dictionary<Guid, Guid> schools = [];
 
-    public Task<BlockResult?> OutcomeAsync(Guid school, Guid operation, CancellationToken ct)
+    public Task<BlockResult?> FindOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
         if (Unavailable)
         {

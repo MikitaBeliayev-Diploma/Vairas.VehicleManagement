@@ -1,32 +1,40 @@
 namespace Vairas.VehicleManagement.Controllers.InternalVehicles;
 
 [Route("internal/v1/vehicles")]
-public sealed class InternalVehiclesController(IVehicleService service) : BaseApiController
+public sealed class InternalVehiclesController(IVehicleEligibilityService service) : BaseApiController
 {
     /// <summary>Return an exact resource snapshot and explicit durable gate capability to Scheduling.</summary>
     [
         HttpGet("{vehicleId:guid}/scheduling-eligibility", Name = "getSchedulingVehicleEligibility"),
         Authorize(Policy = "vehicles.eligibility.read")
     ]
-    public async Task<ActionResult<SchedulingVehicleSnapshot>> Scheduling(
+    public async Task<ActionResult<SchedulingVehicleSnapshotResponse>> Scheduling(
         Guid vehicleId,
         Guid schoolId,
         Guid branchId,
         Guid teacherId,
         string category,
         CancellationToken ct
-    ) => Ok(await service.SchedulingEligibilityAsync(schoolId, vehicleId, branchId, teacherId, category, ct));
+    )
+    {
+        var snapshot = await service.GetSchedulingSnapshotAsync(schoolId, vehicleId, branchId, teacherId, category, ct);
+        return Ok(snapshot.ToResponse());
+    }
 
     /// <summary>Verify tenant ownership before acquiring a durable Scheduling block.</summary>
     [
         HttpGet("{vehicleId:guid}/ownership", Name = "getSchedulingVehicleOwnership"),
         Authorize(Policy = "vehicles.eligibility.read")
     ]
-    public async Task<ActionResult<VehicleOwnershipSnapshot>> Ownership(
+    public async Task<ActionResult<VehicleOwnershipSnapshotResponse>> Ownership(
         Guid vehicleId,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.OwnershipAsync(schoolId, vehicleId, ct));
+    )
+    {
+        var snapshot = await service.GetOwnershipSnapshotAsync(schoolId, vehicleId, ct);
+        return Ok(snapshot.ToResponse());
+    }
 
     /// <summary>Check current status, category, exact teacher authority and branch; this is not a booking.</summary>
     [
@@ -40,5 +48,9 @@ public sealed class InternalVehiclesController(IVehicleService service) : BaseAp
         Guid teacherId,
         string category,
         CancellationToken ct
-    ) => Ok(await service.EligibilityAsync(schoolId, vehicleId, branchId, teacherId, category, ct));
+    )
+    {
+        var eligibility = await service.GetEligibilityAsync(schoolId, vehicleId, branchId, teacherId, category, ct);
+        return Ok(eligibility.ToResponse());
+    }
 }

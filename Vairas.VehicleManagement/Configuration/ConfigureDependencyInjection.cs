@@ -5,9 +5,6 @@ public static class ConfigureDependencyInjection
 {
     public static IServiceCollection AddVehicleServices(this IServiceCollection services)
     {
-        services.AddSingleton(TimeProvider.System);
-        services.AddScoped<IVehicleService, VehicleService>();
-        services.AddScoped<IStateChangeProcessor, StateChangeProcessor>();
         services.AddSingleton<ICategoryCatalogue, CategoryCatalogue>();
         return services;
     }

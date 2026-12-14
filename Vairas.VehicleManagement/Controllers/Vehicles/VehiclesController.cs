@@ -10,12 +10,21 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         Guid? after,
         CancellationToken ct,
         int limit = 50
-    ) => Ok(await service.ListAsync(schoolId, after, limit, await actors.CreateAsync(HttpContext, ct), ct));
+    )
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var page = await service.ListVehiclesAsync(schoolId, after, limit, actor, ct);
+        return Ok(page.ToResponse());
+    }
 
     /// <summary>Read one vehicle under current school administrator authority.</summary>
     [HttpGet("{vehicleId:guid}", Name = "getVehicle")]
-    public async Task<ActionResult<VehicleResponse>> Get(Guid schoolId, Guid vehicleId, CancellationToken ct) =>
-        Ok(await service.GetAsync(schoolId, vehicleId, await actors.CreateAsync(HttpContext, ct), ct));
+    public async Task<ActionResult<VehicleResponse>> Get(Guid schoolId, Guid vehicleId, CancellationToken ct)
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var vehicle = await service.GetVehicleAsync(schoolId, vehicleId, actor, ct);
+        return Ok(vehicle.ToResponse());
+    }
 
     /// <summary>Create an inactive vehicle and its nonempty supported category collection atomically.</summary>
     [
@@ -30,10 +39,12 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         CancellationToken ct
     )
     {
-        var result = await service.CreateAsync(schoolId, key, request, await actors.CreateAsync(HttpContext, ct), ct);
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var result = await service.CreateVehicleAsync(request.ToCommand(schoolId, key), actor, ct);
+        var response = result.ToResponse();
         return result.Replayed
-            ? Ok(result)
-            : Created($"/api/v1/schools/{schoolId:D}/vehicles/{result.Resource.VehicleId:D}", result);
+            ? Ok(response)
+            : Created($"/api/v1/schools/{schoolId:D}/vehicles/{result.Resource.VehicleId:D}", response);
     }
 
     /// <summary>Replace the descriptive fields with an explicit expected revision.</summary>
@@ -44,8 +55,12 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         UpdateVehicleRequest request,
         [FromHeader(Name = "Idempotency-Key")] string key,
         CancellationToken ct
-    ) =>
-        Ok(await service.UpdateAsync(schoolId, vehicleId, key, request, await actors.CreateAsync(HttpContext, ct), ct));
+    )
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var result = await service.UpdateVehicleAsync(request.ToCommand(schoolId, vehicleId, key), actor, ct);
+        return Ok(result.ToResponse());
+    }
 
     /// <summary>Replace categories before first activation or after confirmed Scheduling blocking.</summary>
     [HttpPut("{vehicleId:guid}/categories", Name = "replaceVehicleCategories")]
@@ -55,17 +70,12 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         ReplaceCategoriesRequest request,
         [FromHeader(Name = "Idempotency-Key")] string key,
         CancellationToken ct
-    ) =>
-        Ok(
-            await service.CategoriesAsync(
-                schoolId,
-                vehicleId,
-                key,
-                request,
-                await actors.CreateAsync(HttpContext, ct),
-                ct
-            )
-        );
+    )
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var result = await service.ReplaceCategoriesAsync(request.ToCommand(schoolId, vehicleId, key), actor, ct);
+        return Ok(result.ToResponse());
+    }
 
     /// <summary>Replace teacher assignments, binding each teacher to the exact current school membership.</summary>
     [HttpPut("{vehicleId:guid}/teacher-assignments", Name = "replaceVehicleTeacherAssignments")]
@@ -75,15 +85,14 @@ public sealed class VehiclesController(IVehicleService service, IVehicleActorFac
         ReplaceTeacherAssignmentsRequest request,
         [FromHeader(Name = "Idempotency-Key")] string key,
         CancellationToken ct
-    ) =>
-        Ok(
-            await service.TeachersAsync(
-                schoolId,
-                vehicleId,
-                key,
-                request,
-                await actors.CreateAsync(HttpContext, ct),
-                ct
-            )
+    )
+    {
+        var actor = await actors.CreateAsync(HttpContext, ct);
+        var result = await service.ReplaceTeacherAssignmentsAsync(
+            request.ToCommand(schoolId, vehicleId, key),
+            actor,
+            ct
         );
+        return Ok(result.ToResponse());
+    }
 }

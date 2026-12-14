@@ -1,7 +1,7 @@
 namespace Vairas.VehicleManagement.Integrations;
 
 public sealed class UserProfilesClient(IDependencyTransport transport, IOptions<DependencyOptions> optionsSettings)
-    : IUserProfiles
+    : IUserProfileClient
 {
     private readonly DependencyOptions options = optionsSettings.Value;
 
@@ -24,7 +24,7 @@ public sealed class UserProfilesClient(IDependencyTransport transport, IOptions<
         }
     }
 
-    public Task<ProfileBinding> TeacherAsync(Guid teacherId, CancellationToken ct) =>
+    public Task<ProfileBinding> GetTeacherBindingAsync(Guid teacherId, CancellationToken ct) =>
         transport.SendAsync<ProfileBinding>(
             options.UserManagementBaseUrl,
             $"internal/v1/profiles/teacher/{teacherId:D}",

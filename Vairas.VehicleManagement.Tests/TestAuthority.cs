@@ -1,16 +1,16 @@
 namespace Vairas.VehicleManagement.Tests;
 
-public sealed class TestAuthority(FixedClock clock) : ISchoolAuthority
+public sealed class TestAuthority(FixedClock clock) : ISchoolAuthorityClient
 {
     public bool Allowed { get; set; } = true;
     public bool Expired { get; set; }
     public Dictionary<Guid, Guid> Memberships { get; } = [];
-    public Func<VehicleAuthorityRequest, VehicleAuthorityResponse, VehicleAuthorityResponse>? Alter { get; set; }
+    public Func<VehicleAuthorityRequest, VehicleAuthorityResult, VehicleAuthorityResult>? Alter { get; set; }
 
-    public Task<VehicleAuthorityResponse> ValidateAsync(VehicleAuthorityRequest request, CancellationToken ct)
+    public Task<VehicleAuthorityResult> ValidateAsync(VehicleAuthorityRequest request, CancellationToken ct)
     {
         Guid? membership = request.TeacherId is Guid teacher ? Memberships.GetValueOrDefault(teacher, teacher) : null;
-        var result = new VehicleAuthorityResponse(
+        var result = new VehicleAuthorityResult(
             Allowed && (!request.SchoolMembershipId.HasValue || request.SchoolMembershipId == membership),
             request.SchoolId,
             request.BranchId,
