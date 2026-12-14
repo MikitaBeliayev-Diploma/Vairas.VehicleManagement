@@ -1,24 +1,38 @@
 using System.Diagnostics;
 using Azure.Identity;
 using Azure.Messaging.ServiceBus;
+using Microsoft.Extensions.Options;
 using Vairas.VehicleManagement.Business;
+using Vairas.VehicleManagement.Configuration.Options;
 using Vairas.VehicleManagement.Domain;
 using Vairas.VehicleManagement.Integrations;
-using Microsoft.Extensions.Options;
-using Vairas.VehicleManagement.Configuration.Options;
 
 namespace Vairas.VehicleManagement.Workers;
+
 public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings) : IEventPublisher, IAsyncDisposable
 {
     private readonly WorkerOptions options = optionsSettings.Value;
     private ServiceBusClient? client;
     private ServiceBusSender? sender;
+
     public async Task PublishAsync(OutboxMessage message, CancellationToken ct)
     {
-        if (!options.OutboxEnabled || string.IsNullOrWhiteSpace(options.ServiceBusNamespace) && string.IsNullOrWhiteSpace(options.ConnectionString))
+        if (
+            !options.OutboxEnabled
+            || string.IsNullOrWhiteSpace(options.ServiceBusNamespace)
+                && string.IsNullOrWhiteSpace(options.ConnectionString)
+        )
+        {
             throw VehicleErrors.Dependency("BROKER_NOT_CONFIGURED");
+        }
+
         client ??= string.IsNullOrWhiteSpace(options.ConnectionString)
-            ? new ServiceBusClient(options.ServiceBusNamespace, new DefaultAzureCredential(new DefaultAzureCredentialOptions { ManagedIdentityClientId = options.ManagedIdentityClientId }))
+            ? new ServiceBusClient(
+                options.ServiceBusNamespace,
+                new DefaultAzureCredential(
+                    new DefaultAzureCredentialOptions { ManagedIdentityClientId = options.ManagedIdentityClientId }
+                )
+            )
             : new ServiceBusClient(options.ConnectionString);
         sender ??= client.CreateSender(options.Topic);
         var outgoing = new ServiceBusMessage(BinaryData.FromString(message.PayloadJson))
@@ -26,7 +40,7 @@ public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings)
             MessageId = message.MessageId.ToString("D"),
             Subject = message.EventType,
             ContentType = "application/json",
-            CorrelationId = message.CorrelationId
+            CorrelationId = message.CorrelationId,
         };
         outgoing.ApplicationProperties["eventId"] = message.MessageId.ToString("D");
         outgoing.ApplicationProperties["eventType"] = message.EventType;
@@ -42,8 +56,13 @@ public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings)
     public async ValueTask DisposeAsync()
     {
         if (sender is not null)
+        {
             await sender.DisposeAsync();
+        }
+
         if (client is not null)
+        {
             await client.DisposeAsync();
+        }
     }
 }

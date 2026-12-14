@@ -5,5 +5,5 @@ public enum MaintenanceStatus
     Scheduled,
     InProgress,
     Completed,
-    Cancelled
+    Cancelled,
 }

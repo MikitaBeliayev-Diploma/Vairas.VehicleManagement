@@ -27,27 +27,46 @@ public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:VehicleManagement"] = environment.RuntimeConnection,
-            ["Dependencies:ClientSecret"] = "synthetic-test-credential",
-            ["Authentication:Authority"] = "https://identity.test", ["Authentication:Issuer"] = "https://identity.test",
-            ["Authentication:WorkloadClients:scheduling:0"] = "vehicles.eligibility.read", ["Workers:Enabled"] = "false",
-            ["Catalogue:Path"] = Path.Combine(PostgresEnvironment.Root, "Vairas.VehicleManagement/catalogue/demo-categories.json")
-        }));
+        builder.ConfigureAppConfiguration(
+            (_, config) =>
+                config.AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:VehicleManagement"] = environment.RuntimeConnection,
+                        ["Dependencies:ClientSecret"] = "synthetic-test-credential",
+                        ["Authentication:Authority"] = "https://identity.test",
+                        ["Authentication:Issuer"] = "https://identity.test",
+                        ["Authentication:WorkloadClients:scheduling:0"] = "vehicles.eligibility.read",
+                        ["Workers:Enabled"] = "false",
+                        ["Catalogue:Path"] = Path.Combine(
+                            PostgresEnvironment.Root,
+                            "Vairas.VehicleManagement/catalogue/demo-categories.json"
+                        ),
+                    }
+                )
+        );
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<ISchoolAuthority>(); services.AddSingleton<ISchoolAuthority>(environment.Authority);
-            services.RemoveAll<IUserProfiles>(); services.AddSingleton<IUserProfiles>(environment.Users);
-            services.RemoveAll<ISchedulingGate>(); services.AddSingleton<ISchedulingGate>(environment.Gate);
-            services.RemoveAll<IVehicleActorFactory>(); services.AddSingleton<IVehicleActorFactory>(new ActorFactory(environment));
+            services.RemoveAll<ISchoolAuthority>();
+            services.AddSingleton<ISchoolAuthority>(environment.Authority);
+            services.RemoveAll<IUserProfiles>();
+            services.AddSingleton<IUserProfiles>(environment.Users);
+            services.RemoveAll<ISchedulingGate>();
+            services.AddSingleton<ISchedulingGate>(environment.Gate);
+            services.RemoveAll<IVehicleActorFactory>();
+            services.AddSingleton<IVehicleActorFactory>(new ActorFactory(environment));
             foreach (var scheme in new[] { "User", "Workload" })
+            {
                 services.Configure<JwtBearerOptions>(scheme, o =>
                 {
-                    o.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(new() { Issuer = "https://identity.test", SigningKeys = { key } });
+                    o.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(
+                        new() { Issuer = "https://identity.test", SigningKeys = { key } }
+                    );
                 });
+            }
         });
     }
+
     private sealed class ActorFactory(PostgresEnvironment environment) : IVehicleActorFactory
     {
         public Task<VehicleActor> CreateAsync(Microsoft.AspNetCore.Http.HttpContext http, CancellationToken ct) =>

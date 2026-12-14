@@ -1,4 +1,5 @@
 namespace Vairas.VehicleManagement.Domain;
+
 public sealed class OutboxMessage
 {
     public Guid MessageId { get; set; }

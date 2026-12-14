@@ -13,7 +13,9 @@ public static class ConfigureAuthorization
         {
             options.AddPolicy("VehicleEntry", policy => policy.AddRequirements(new EntryRequirement()));
             foreach (var scope in WorkloadScopes)
+            {
                 options.AddPolicy(scope, policy => policy.AddRequirements(new EntryRequirement(scope)));
+            }
         });
         services.AddScoped<IAuthorizationHandler, EntryHandler>();
         return services;

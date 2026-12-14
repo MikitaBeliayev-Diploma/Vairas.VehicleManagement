@@ -4,5 +4,5 @@ public enum VehicleStatus
 {
     Active,
     Inactive,
-    UnderMaintenance
+    UnderMaintenance,
 }

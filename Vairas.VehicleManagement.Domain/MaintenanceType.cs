@@ -4,5 +4,5 @@ public enum MaintenanceType
 {
     Service,
     Repair,
-    Inspection
+    Inspection,
 }

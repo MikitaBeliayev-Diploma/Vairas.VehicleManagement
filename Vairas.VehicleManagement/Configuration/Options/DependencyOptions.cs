@@ -8,5 +8,6 @@ public sealed class DependencyOptions
     public string SchedulingBaseUrl { get; set; } = "https://localhost:7300/";
     public string ClientId { get; set; } = "vehicle-management";
     public string ClientSecret { get; set; } = "";
-    public string Scope { get; set; } = "identity.validate profiles.status.read profiles.binding.read school.vehicle-authority.read scheduling.vehicle-gate";
+    public string Scope { get; set; } =
+        "identity.validate profiles.status.read profiles.binding.read school.vehicle-authority.read scheduling.vehicle-gate";
 }

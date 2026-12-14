@@ -9,5 +9,5 @@ public enum SagaStatus
     ReleasingBlock,
     Completed,
     Rejected,
-    NeedsRecovery
+    NeedsRecovery,
 }

@@ -1,4 +1,5 @@
 namespace Vairas.VehicleManagement.Domain;
+
 public sealed class CommandRequest
 {
     public Guid RequestId { get; set; }

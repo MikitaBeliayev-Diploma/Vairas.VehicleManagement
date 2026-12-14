@@ -10,8 +10,12 @@ public static class DatabaseMigration
     {
         var connection = Environment.GetEnvironmentVariable("VAIRAS_MIGRATION_CONNECTION")
             ?? throw new InvalidOperationException("Supply VAIRAS_MIGRATION_CONNECTION.");
-        await using var db = new VehicleDbContext(new DbContextOptionsBuilder<VehicleDbContext>().UseVehicle(connection).Options);
+        await using var db = new VehicleDbContext(
+            new DbContextOptionsBuilder<VehicleDbContext>().UseVehicle(connection).Options
+        );
         await db.Database.MigrateAsync();
-        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "database/runtime-grants.sql")));
+        await db.Database.ExecuteSqlRawAsync(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "database/runtime-grants.sql"))
+        );
     }
 }

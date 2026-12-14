@@ -4,5 +4,5 @@ public enum Channel
 {
     Web,
     MCP,
-    Internal
+    Internal,
 }

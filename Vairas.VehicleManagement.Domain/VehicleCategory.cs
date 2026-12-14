@@ -1,4 +1,5 @@
 namespace Vairas.VehicleManagement.Domain;
+
 public sealed class VehicleCategory
 {
     public Guid VehicleId { get; set; }

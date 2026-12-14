@@ -9,8 +9,13 @@ public static class ConfigureDatabase
 {
     public static IServiceCollection AddVehicleDatabase(this IServiceCollection services)
     {
-        services.AddDbContextFactory<VehicleDbContext>((provider, builder) =>
-            VehicleDatabase.Configure(builder, provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.VehicleManagement));
+        services.AddDbContextFactory<VehicleDbContext>(
+            (provider, builder) =>
+                VehicleDatabase.Configure(
+                    builder,
+                    provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.VehicleManagement
+                )
+        );
         services.AddScoped<IVehicleStore, VehicleStore>();
         return services;
     }

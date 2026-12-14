@@ -1,4 +1,5 @@
 namespace Vairas.VehicleManagement.Domain;
+
 public sealed class StateChangeOperation
 {
     public Guid OperationId { get; set; }

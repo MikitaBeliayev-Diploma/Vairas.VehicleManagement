@@ -1,4 +1,5 @@
 namespace Vairas.VehicleManagement.Domain;
+
 // Reserved canonical aggregate. No Maintenance write surface is enabled in v1.
 public sealed class Maintenance
 {

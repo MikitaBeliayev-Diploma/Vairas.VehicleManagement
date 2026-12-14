@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Middleware;
-using Vairas.VehicleManagement.Domain;
 using Vairas.VehicleManagement.Configuration.Options;
+using Vairas.VehicleManagement.Domain;
+using Vairas.VehicleManagement.Middleware;
 
 namespace Vairas.VehicleManagement.Security;
 

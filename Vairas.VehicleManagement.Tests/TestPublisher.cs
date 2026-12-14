@@ -9,6 +9,15 @@ public sealed class TestPublisher : IEventPublisher
 {
     public bool Fail { get; set; }
     public List<Guid> Sent { get; } = [];
+
     public Task PublishAsync(OutboxMessage message, CancellationToken ct)
-    { if (Fail) throw new IOException("synthetic broker outage"); Sent.Add(message.MessageId); return Task.CompletedTask; }
+    {
+        if (Fail)
+        {
+            throw new IOException("synthetic broker outage");
+        }
+
+        Sent.Add(message.MessageId);
+        return Task.CompletedTask;
+    }
 }
