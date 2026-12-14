@@ -1,8 +1,3 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Domain;
-
 namespace Vairas.VehicleManagement.Tests;
 
 public sealed class TestUsers : IUserProfiles

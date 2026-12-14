@@ -1,7 +1,4 @@
-using System.Linq.Expressions;
-using Vairas.VehicleManagement.Domain;
-
-namespace Vairas.VehicleManagement.Business;
+namespace Vairas.VehicleManagement.Business.Contracts;
 
 /// <summary>Current school-owned authority basis; identifiers echo the validated request.</summary>
 public sealed record VehicleAuthorityResponse(

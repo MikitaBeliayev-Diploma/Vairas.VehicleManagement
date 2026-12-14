@@ -1,5 +1,3 @@
-using Vairas.VehicleManagement.Business;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Application services; infrastructure registrations live in the dedicated Configure* classes.</summary>

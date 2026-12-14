@@ -1,7 +1,4 @@
-using System.Linq.Expressions;
-using Vairas.VehicleManagement.Domain;
-
-namespace Vairas.VehicleManagement.Business;
+namespace Vairas.VehicleManagement.Business.Contracts;
 
 /// <summary>Read-only exact school/branch/actor/teacher authority query.</summary>
 public sealed record VehicleAuthorityRequest(

@@ -2,7 +2,7 @@
   <PropertyGroup><UserSecretsId>vairas-vehicle-management-local</UserSecretsId><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>$(NoWarn);1591</NoWarn></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Vairas.VehicleManagement.Business/Vairas.VehicleManagement.Business.csproj" />
-    <ProjectReference Include="../Vairas.VehicleManagement.Persistance/Vairas.VehicleManagement.Persistance.csproj" />
+    <ProjectReference Include="../Vairas.VehicleManagement.Persistence/Vairas.VehicleManagement.Persistence.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.20.1" />

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Strict JSON contract shared by minimal-API and MVC serialization: no integer enums, no unknown members.</summary>

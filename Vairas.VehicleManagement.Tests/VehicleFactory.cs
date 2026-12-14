@@ -1,25 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http.Headers;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.IdentityModel.Tokens;
-using Npgsql;
-using Testcontainers.PostgreSql;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Domain;
-using Vairas.VehicleManagement.Integrations;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.Tests;
 
 public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey key) : WebApplicationFactory<Program>

@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.Startup;
 
 /// <summary>The `--migrate` command: applies EF migrations and runtime grants as the migration role, then exits.</summary>

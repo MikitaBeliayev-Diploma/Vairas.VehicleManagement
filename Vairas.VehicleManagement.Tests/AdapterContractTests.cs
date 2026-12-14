@@ -1,19 +1,3 @@
-using System.Net;
-using System.Security.Claims;
-using System.Text;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
-using NUnit.Framework;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration;
-using Vairas.VehicleManagement.Configuration.Options;
-using Vairas.VehicleManagement.Integrations;
-
 namespace Vairas.VehicleManagement.Tests;
 
 [TestFixture, Category("Contract")]

@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
-
 namespace Vairas.VehicleManagement.Controllers;
 
 /// <summary>

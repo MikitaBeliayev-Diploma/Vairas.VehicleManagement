@@ -1,7 +1,4 @@
-using System.Linq.Expressions;
-using Vairas.VehicleManagement.Domain;
-
-namespace Vairas.VehicleManagement.Business;
+namespace Vairas.VehicleManagement.Business.Contracts;
 
 /// <summary>Authorized vehicle representation; no scheduling reservations are owned here.</summary>
 public sealed record VehicleResponse(

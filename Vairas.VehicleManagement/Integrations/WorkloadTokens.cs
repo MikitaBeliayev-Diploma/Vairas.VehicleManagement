@@ -1,13 +1,3 @@
-using System.Net;
-using System.Net.Http.Headers;
-using System.Security.Claims;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration.Options;
-
 namespace Vairas.VehicleManagement.Integrations;
 
 public sealed class WorkloadTokens(

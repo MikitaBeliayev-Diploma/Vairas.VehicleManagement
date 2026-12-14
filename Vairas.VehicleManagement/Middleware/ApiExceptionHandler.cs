@@ -1,7 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.Middleware;
 
 /// <summary>

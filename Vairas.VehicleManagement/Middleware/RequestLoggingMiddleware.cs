@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Vairas.VehicleManagement.Middleware;
 
 /// <summary>Logs method, route template, status and duration only; never paths with identifiers or query strings.</summary>

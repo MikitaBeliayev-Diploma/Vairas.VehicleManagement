@@ -1,7 +1,4 @@
-using System.Linq.Expressions;
-using Vairas.VehicleManagement.Domain;
-
-namespace Vairas.VehicleManagement.Business;
+namespace Vairas.VehicleManagement.Business.Contracts;
 
 /// <summary>Persisted status of one state-change Saga; 202 means processing, not completion.</summary>
 public sealed record StateChangeResponse(

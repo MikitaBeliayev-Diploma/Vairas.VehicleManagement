@@ -1,7 +1,3 @@
-using NUnit.Framework;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Domain;
-
 namespace Vairas.VehicleManagement.Tests;
 
 [TestFixture, Category("Unit")]

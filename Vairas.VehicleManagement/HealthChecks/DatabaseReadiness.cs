@@ -1,8 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Vairas.VehicleManagement.Integrations;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.HealthChecks;
 
 public sealed class DatabaseReadiness(IDbContextFactory<VehicleDbContext> factory) : IHealthCheck

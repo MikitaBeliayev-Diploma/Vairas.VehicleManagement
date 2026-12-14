@@ -1,12 +1,3 @@
-using System.Diagnostics;
-using Azure.Identity;
-using Azure.Messaging.ServiceBus;
-using Microsoft.Extensions.Options;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration.Options;
-using Vairas.VehicleManagement.Domain;
-using Vairas.VehicleManagement.Integrations;
-
 namespace Vairas.VehicleManagement.Workers;
 
 public sealed class BackgroundWorkers(

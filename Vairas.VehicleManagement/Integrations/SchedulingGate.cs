@@ -1,9 +1,3 @@
-using System.Net;
-using System.Text.Json;
-using Microsoft.Extensions.Options;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration.Options;
-
 namespace Vairas.VehicleManagement.Integrations;
 
 public sealed class SchedulingGate(

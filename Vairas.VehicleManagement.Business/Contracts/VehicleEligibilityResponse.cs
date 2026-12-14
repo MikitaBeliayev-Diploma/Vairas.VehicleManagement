@@ -1,7 +1,4 @@
-using System.Linq.Expressions;
-using Vairas.VehicleManagement.Domain;
-
-namespace Vairas.VehicleManagement.Business;
+namespace Vairas.VehicleManagement.Business.Contracts;
 
 /// <summary>Current operational preflight; never a reservation or a reusable admission permit.</summary>
 public sealed record VehicleEligibilityResponse(

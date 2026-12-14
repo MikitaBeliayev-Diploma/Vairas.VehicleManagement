@@ -1,5 +1,3 @@
-using Npgsql;
-
 namespace Vairas.VehicleManagement.Startup;
 
 public static class DatabaseProvisioning

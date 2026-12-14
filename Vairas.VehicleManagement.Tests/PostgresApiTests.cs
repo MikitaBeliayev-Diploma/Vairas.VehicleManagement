@@ -1,17 +1,3 @@
-using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.OpenApi;
-using Npgsql;
-using NUnit.Framework;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Domain;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.Tests;
 
 [TestFixture, Category("Integration"), NonParallelizable]

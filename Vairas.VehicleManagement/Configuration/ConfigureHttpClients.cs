@@ -1,6 +1,3 @@
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Integrations;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public static class ConfigureHttpClients

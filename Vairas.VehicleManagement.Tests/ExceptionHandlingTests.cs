@@ -1,12 +1,3 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Npgsql;
-using NUnit.Framework;
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Middleware;
-using Vairas.VehicleManagement.Persistance;
-
 namespace Vairas.VehicleManagement.Tests;
 
 [TestFixture, Category("Unit")]

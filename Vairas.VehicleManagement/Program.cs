@@ -1,8 +1,3 @@
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration;
-using Vairas.VehicleManagement.Middleware;
-using Vairas.VehicleManagement.Startup;
-
 if (args.Contains("--provision"))
 {
     await DatabaseProvisioning.ProvisionAsync();

@@ -1,9 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using Vairas.VehicleManagement.Business;
-
 namespace Vairas.VehicleManagement.Middleware;
 
 public sealed class CorrelationMiddleware(RequestDelegate next)

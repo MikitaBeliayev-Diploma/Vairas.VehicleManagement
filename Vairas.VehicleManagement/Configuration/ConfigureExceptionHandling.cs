@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
-using Vairas.VehicleManagement.Middleware;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public static class ConfigureExceptionHandling

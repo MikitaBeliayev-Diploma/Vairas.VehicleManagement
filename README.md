@@ -11,7 +11,7 @@ changes consistent with Scheduling's vehicle gate through a recoverable saga and
 | `Vairas.VehicleManagement` | HTTP API: controllers, `Configuration/Configure*`, security, dependency clients, workers |
 | `Vairas.VehicleManagement.Business` | Application services, ports, saga/outbox processing |
 | `Vairas.VehicleManagement.Domain` | Vehicle entities and rules |
-| `Vairas.VehicleManagement.Persistance` | `VehicleDbContext`, migrations, store |
+| `Vairas.VehicleManagement.Persistence` | `VehicleDbContext`, migrations, store |
 | `Vairas.VehicleManagement.Tests` | NUnit tests (PostgreSQL via Testcontainers) |
 
 ## Dependencies

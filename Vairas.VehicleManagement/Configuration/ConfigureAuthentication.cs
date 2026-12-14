@@ -1,9 +1,3 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
-using Vairas.VehicleManagement.Configuration.Options;
-using Vairas.VehicleManagement.Middleware;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 /// <summary>Route-specific bearer authentication: user tokens for public routes, workload tokens for /internal.</summary>

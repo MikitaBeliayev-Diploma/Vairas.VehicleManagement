@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 namespace Vairas.VehicleManagement.Configuration.Options;
 
 public sealed class CatalogueOptionsValidator : IValidateOptions<CatalogueOptions>

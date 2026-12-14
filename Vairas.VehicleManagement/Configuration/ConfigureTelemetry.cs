@@ -1,9 +1,3 @@
-using OpenTelemetry;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
-using OpenTelemetry.Trace;
-using Vairas.VehicleManagement.Business;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public static class ConfigureTelemetry

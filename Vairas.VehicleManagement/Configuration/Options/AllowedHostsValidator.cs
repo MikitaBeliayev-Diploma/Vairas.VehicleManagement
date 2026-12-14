@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.HostFiltering;
-using Microsoft.Extensions.Options;
-
 namespace Vairas.VehicleManagement.Configuration.Options;
 
 /// <summary>Outside Development/Testing the host filter must name explicit hosts instead of "*".</summary>

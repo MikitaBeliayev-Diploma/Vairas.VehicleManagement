@@ -1,0 +1,15 @@
+global using System.Linq.Expressions;
+global using System.Text.RegularExpressions;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.EntityFrameworkCore.Design;
+global using Microsoft.EntityFrameworkCore.Storage;
+global using Npgsql;
+global using Npgsql.NameTranslation;
+global using Vairas.VehicleManagement.Business.Contracts;
+global using Vairas.VehicleManagement.Business.Exceptions;
+global using Vairas.VehicleManagement.Business.Interfaces;
+global using Vairas.VehicleManagement.Business.Models;
+global using Vairas.VehicleManagement.Business.Services;
+global using Vairas.VehicleManagement.Domain.Entities;
+global using Vairas.VehicleManagement.Persistence.DataAccess;
+global using Vairas.VehicleManagement.Persistence.Repositories;

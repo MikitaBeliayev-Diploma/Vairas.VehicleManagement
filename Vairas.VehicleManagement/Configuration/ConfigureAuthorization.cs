@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
-using Vairas.VehicleManagement.Security;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public static class ConfigureAuthorization

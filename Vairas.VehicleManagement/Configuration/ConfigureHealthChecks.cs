@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Vairas.VehicleManagement.HealthChecks;
-
 namespace Vairas.VehicleManagement.Configuration;
 
 public static class ConfigureHealthChecks
