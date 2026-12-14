@@ -98,8 +98,8 @@ public sealed class VehicleBusinessTests
                         default
                     )
                 )!
-                .Code,
-            Is.EqualTo("IDEMPOTENCY_MISMATCH")
+                .Message,
+            Is.EqualTo(ErrorMessages.IdempotencyKeyReused)
         );
         authority.Allowed = false;
         Assert.That(Business.ThrowsBusinessAsync(async () => await Create()).HttpStatus(), Is.EqualTo(403));
@@ -231,7 +231,17 @@ public sealed class VehicleBusinessTests
     public async Task Pagination_is_bounded_and_tenant_scoped()
     {
         await Create("create-key-01");
-        await Create("create-key-02");
+        // A registration is unique inside a school, so the second vehicle has its own.
+        await service.CreateAsync(
+            school,
+            "create-key-02",
+            CreateRequest with
+            {
+                RegistrationNumber = "TEST 124",
+            },
+            Actor,
+            default
+        );
         var first = await service.ListAsync(school, null, 1, Actor, default);
         Assert.That(first.NextCursor, Is.Not.Null);
         var second = await service.ListAsync(school, first.NextCursor, 1, Actor, default);
@@ -249,8 +259,8 @@ public sealed class VehicleBusinessTests
         gate.Enabled = false;
         var before = store.Commits;
         Assert.That(
-            Business.ThrowsBusinessAsync(async () => await Change(id, StateChangeType.Reactivate))!.Code,
-            Is.EqualTo("SCHEDULING_INTEGRATION_NOT_READY")
+            Business.ThrowsBusinessAsync(async () => await Change(id, StateChangeType.Reactivate))!.Message,
+            Is.EqualTo(ErrorMessages.SchedulingNotConnected)
         );
         Assert.That(store.Commits, Is.EqualTo(before));
         Assert.That(store.Rows.OfType<StateChangeOperation>(), Is.Empty);
@@ -284,12 +294,12 @@ public sealed class VehicleBusinessTests
                 .ThrowsBusinessAsync(async () =>
                     await service.CategoriesAsync(school, id, "import-edit-key", new(1, ["BE"]), Actor, default)
                 )!
-                .Code,
-            Is.EqualTo("VEHICLE_ORIGIN_NOT_VERIFIED")
+                .Message,
+            Is.EqualTo(ErrorMessages.VehicleOriginNotVerified)
         );
         Assert.That(
-            Business.ThrowsBusinessAsync(async () => await Change(id, StateChangeType.Reactivate))!.Code,
-            Is.EqualTo("VEHICLE_ORIGIN_NOT_VERIFIED")
+            Business.ThrowsBusinessAsync(async () => await Change(id, StateChangeType.Reactivate))!.Message,
+            Is.EqualTo(ErrorMessages.VehicleOriginNotVerified)
         );
         Assert.That(store.Rows.OfType<StateChangeOperation>(), Is.Empty);
     }

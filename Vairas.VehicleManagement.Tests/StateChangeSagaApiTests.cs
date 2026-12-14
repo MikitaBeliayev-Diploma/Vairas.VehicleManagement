@@ -29,6 +29,12 @@ public sealed class StateChangeSagaApiTests
         }
     }
 
+    [TearDown]
+    public void ShowServerLog()
+    {
+        env.ServerLog.WriteIfTestFailed();
+    }
+
     [SetUp]
     public void Reset()
     {

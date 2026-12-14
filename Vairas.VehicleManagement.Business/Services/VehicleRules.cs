@@ -11,7 +11,7 @@ public static class VehicleRules
     {
         if (id == Guid.Empty)
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
     }
 
@@ -19,7 +19,7 @@ public static class VehicleRules
     {
         if (value < 1)
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
     }
 
@@ -28,7 +28,7 @@ public static class VehicleRules
         Revision(expected);
         if (expected != actual)
         {
-            throw VehicleErrors.Conflict();
+            throw new ConflictException(ErrorMessages.RevisionConflict);
         }
     }
 
@@ -37,7 +37,7 @@ public static class VehicleRules
         var text = value?.Trim();
         if (string.IsNullOrEmpty(text) || text.Length > max || text.Any(char.IsControl))
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         return text;
@@ -48,7 +48,7 @@ public static class VehicleRules
         var code = Text(value, 2).ToUpperInvariant();
         if (code.Length != 2 || code.Any(c => c is < 'A' or > 'Z'))
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         return code;
@@ -58,7 +58,7 @@ public static class VehicleRules
     {
         if (value is null || value.Length is < 8 or > 128 || value.Any(c => c < 33 || c > 126))
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         return value;
@@ -69,7 +69,7 @@ public static class VehicleRules
         Id(actor.UserId);
         if (actor.ValidUntil <= now)
         {
-            throw new UnauthorizedException("SESSION_INVALID");
+            throw new UnauthorizedException(ErrorMessages.SessionInvalid);
         }
     }
 
@@ -92,12 +92,12 @@ public static class VehicleRules
                 && response.SchoolMembershipId != request.SchoolMembershipId
         )
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         if (!response.Allowed)
         {
-            throw VehicleErrors.Denied();
+            throw new ForbiddenException();
         }
 
         if (
@@ -111,7 +111,7 @@ public static class VehicleRules
             )
         )
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         return response.ValidUntil;
@@ -121,18 +121,18 @@ public static class VehicleRules
     {
         if (values is null || values.Length is < 1 or > 32)
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         var codes = values.Select(x => Text(x, 16).ToUpperInvariant()).Order(StringComparer.Ordinal).ToArray();
         if (codes.Distinct(StringComparer.Ordinal).Count() != codes.Length)
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         if (codes.Any(x => !catalogue.Contains(x)))
         {
-            throw new UnprocessableEntityException("CATEGORY_NOT_SUPPORTED");
+            throw new UnprocessableEntityException(ErrorMessages.CategoryNotSupported);
         }
 
         return codes;
@@ -142,7 +142,7 @@ public static class VehicleRules
     {
         if (year < 1886 || year > now.Year + 1 || !Enum.IsDefined(transmission))
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
     }
 

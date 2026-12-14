@@ -37,7 +37,7 @@ public sealed class OutboxDispatcher(IVehicleStore store, IEventPublisher publis
         var current = await finish.FindAsync<OutboxMessage>(
             x => x.SchoolId == item.SchoolId && x.MessageId == item.ItemId,
             ct
-        ) ?? throw VehicleErrors.Missing();
+        ) ?? throw new NotFoundException();
         var time = await finish.NowAsync(ct);
         if (current.LeaseToken != lease || current.LeaseUntil <= time)
         {

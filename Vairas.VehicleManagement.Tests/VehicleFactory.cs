@@ -23,6 +23,7 @@ public sealed class VehicleFactory(PostgresEnvironment environment, SecurityKey 
                     }
                 )
         );
+        builder.ConfigureLogging(logging => logging.AddProvider(environment.ServerLog));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ISchoolAuthority>();

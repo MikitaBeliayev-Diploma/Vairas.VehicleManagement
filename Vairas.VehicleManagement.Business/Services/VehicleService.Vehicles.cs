@@ -31,6 +31,14 @@ public sealed partial class VehicleService
             return Saved(prior);
         }
 
+        await EnsureRegistrationIsFree(
+            s,
+            school,
+            request.RegistrationCountryCode,
+            request.RegistrationNumber,
+            null,
+            ct
+        );
         var now = await s.NowAsync(ct);
         var v = new Vehicle
         {
@@ -94,6 +102,14 @@ public sealed partial class VehicleService
 
         await EnsureNoSaga(s, v, ct);
         VehicleRules.Match(request.ExpectedRevision, v.Revision);
+        await EnsureRegistrationIsFree(
+            s,
+            school,
+            request.RegistrationCountryCode,
+            request.RegistrationNumber,
+            vehicle,
+            ct
+        );
         v.RegistrationCountryCode = request.RegistrationCountryCode;
         v.RegistrationNumber = request.RegistrationNumber;
         v.Manufacturer = request.Manufacturer;

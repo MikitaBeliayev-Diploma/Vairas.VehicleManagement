@@ -14,7 +14,7 @@ public sealed class ServiceBusPublisher(IOptions<WorkerOptions> optionsSettings)
                 && string.IsNullOrWhiteSpace(options.ConnectionString)
         )
         {
-            throw VehicleErrors.Dependency("BROKER_NOT_CONFIGURED");
+            throw new ServiceUnavailableException(ErrorMessages.BrokerNotConfigured);
         }
 
         client ??= string.IsNullOrWhiteSpace(options.ConnectionString)

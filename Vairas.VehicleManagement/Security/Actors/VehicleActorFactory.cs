@@ -20,7 +20,7 @@ public sealed class VehicleActorFactory(
             || sid == Guid.Empty
         )
         {
-            throw new UnauthorizedException("INVALID_IDENTITY");
+            throw new UnauthorizedException(ErrorMessages.InvalidIdentity);
         }
 
         var started = clock.GetUtcNow();
@@ -32,18 +32,18 @@ public sealed class VehicleActorFactory(
         );
         if (session.IdentityId != identity || session.SessionId != sid || session.ValidUntil <= clock.GetUtcNow())
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         if (!session.Active)
         {
-            throw new UnauthorizedException("SESSION_INVALID");
+            throw new UnauthorizedException(ErrorMessages.SessionInvalid);
         }
 
         var raw = http.Request.Headers.Authorization.ToString();
         if (!raw.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
-            throw new UnauthorizedException("INVALID_IDENTITY");
+            throw new UnauthorizedException(ErrorMessages.InvalidIdentity);
         }
         // A token delegated to the assistant is bound to another audience, so the profile is resolved by identity and session.
         var profile = Vairas.VehicleManagement.Security.Delegation.ReadPreviewDelegation.Marked(user)
@@ -62,7 +62,7 @@ public sealed class VehicleActorFactory(
             );
         if (profile.UserId == Guid.Empty || profile.Status != "Active")
         {
-            throw VehicleErrors.Denied();
+            throw new ForbiddenException();
         }
 
         var actor = new VehicleActor(

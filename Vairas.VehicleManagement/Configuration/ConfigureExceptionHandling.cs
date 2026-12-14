@@ -13,7 +13,7 @@ public static class ConfigureExceptionHandling
                     Title = "The request is invalid.",
                     Instance = context.HttpContext.Request.Path,
                 };
-                problem.Extensions["code"] = "VALIDATION_FAILED";
+                problem.Extensions["code"] = ApiErrorCodes.ValidationFailed;
                 problem.Extensions["correlationId"] = CorrelationMiddleware.Id(context.HttpContext);
                 return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
             }

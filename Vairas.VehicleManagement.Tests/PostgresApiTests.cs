@@ -21,6 +21,12 @@ public sealed class PostgresApiTests
         }
     }
 
+    [TearDown]
+    public void ShowServerLog()
+    {
+        env.ServerLog.WriteIfTestFailed();
+    }
+
     [SetUp]
     public void Reset()
     {
@@ -282,7 +288,7 @@ public sealed class PostgresApiTests
             ),
             Is.EqualTo("0")
         );
-        Assert.That((await result.Content.ReadAsStringAsync()), Does.Contain("SCHEDULING_INTEGRATION_NOT_READY"));
+        Assert.That((await result.Content.ReadAsStringAsync()), Does.Contain(ErrorMessages.SchedulingNotConnected));
     }
 
     [Test]

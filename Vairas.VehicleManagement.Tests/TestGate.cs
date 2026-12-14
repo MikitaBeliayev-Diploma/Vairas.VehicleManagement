@@ -19,7 +19,7 @@ public sealed class TestGate : ISchedulingGate
     {
         if (Unavailable)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         return Task.FromResult(
@@ -31,7 +31,7 @@ public sealed class TestGate : ISchedulingGate
     {
         if (Unavailable)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         Blocks++;
@@ -47,7 +47,7 @@ public sealed class TestGate : ISchedulingGate
         if (ThrowAfterBlock)
         {
             ThrowAfterBlock = false;
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
         return Task.FromResult(result);
     }
@@ -63,12 +63,12 @@ public sealed class TestGate : ISchedulingGate
     {
         if (Unavailable)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         if (schools.GetValueOrDefault(owningOperation) != school)
         {
-            throw VehicleErrors.Missing();
+            throw new NotFoundException();
         }
 
         Releases++;

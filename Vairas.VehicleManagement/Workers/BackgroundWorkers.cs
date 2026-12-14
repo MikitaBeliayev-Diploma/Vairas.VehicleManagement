@@ -63,7 +63,7 @@ public sealed class BackgroundWorkers(
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError("Vehicle worker iteration failed with type {ExceptionType}", e.GetType().Name);
+                logger.LogError(e, "Vehicle worker iteration failed");
             }
 
             await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);

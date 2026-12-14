@@ -15,12 +15,12 @@ public sealed class UserProfilesClient(IDependencyTransport transport, IOptions<
         );
         if (result.UserId != userId)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         if (!result.Active)
         {
-            throw VehicleErrors.Denied();
+            throw new ForbiddenException();
         }
     }
 

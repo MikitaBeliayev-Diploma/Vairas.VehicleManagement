@@ -14,7 +14,7 @@ public sealed partial class VehicleService
             await EnsureNoSaga(s, v, ct);
             if (v.Status != VehicleStatus.Inactive)
             {
-                throw VehicleErrors.Conflict("VEHICLE_MUST_BE_INACTIVE");
+                throw new ConflictException(ErrorMessages.VehicleMustBeInactive);
             }
 
             var history = await s.ListAsync<StateChangeOperation>(
@@ -31,7 +31,7 @@ public sealed partial class VehicleService
                     is null
             )
             {
-                throw VehicleErrors.Dependency("VEHICLE_ORIGIN_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.VehicleOriginNotVerified);
             }
         }
 
@@ -39,7 +39,7 @@ public sealed partial class VehicleService
         {
             if (last.OperationType != StateChangeType.Deactivate || last.BlockId is null)
             {
-                throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
             }
 
             var outcome = await gate.OutcomeAsync(school, last.OperationId, ct);
@@ -50,7 +50,7 @@ public sealed partial class VehicleService
                 || outcome.BlockId != last.BlockId
             )
             {
-                throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
             }
         }
 
@@ -136,7 +136,7 @@ public sealed partial class VehicleService
             || request.TeacherIds.Distinct().Count() != request.TeacherIds.Length
         )
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         foreach (var teacher in request.TeacherIds)
@@ -168,7 +168,7 @@ public sealed partial class VehicleService
                 || !binding.Active
             )
             {
-                throw VehicleErrors.Denied();
+                throw new ForbiddenException();
             }
 
             await users.RequireActiveAsync(binding.UserId, ct);
@@ -177,7 +177,7 @@ public sealed partial class VehicleService
             var until = VehicleRules.Authority(query, response, clock.GetUtcNow());
             if (response.TeacherUserId != binding.UserId)
             {
-                throw VehicleErrors.Dependency();
+                throw new ServiceUnavailableException();
             }
 
             actor = actor with { ValidUntil = until < actor.ValidUntil ? until : actor.ValidUntil };

@@ -70,9 +70,14 @@ public static class ConfigureAuthentication
                 context.HandleResponse();
                 context.Response.StatusCode = 401;
                 context.Response.Headers.WWWAuthenticate = "Bearer";
-                await context.HttpContext.WriteProblemAsync(401, "AUTHENTICATION_REQUIRED", "Authentication required.");
+                await context.HttpContext.WriteProblemAsync(
+                    401,
+                    ApiErrorCodes.AuthenticationRequired,
+                    "Authentication required."
+                );
             },
-            OnForbidden = context => context.HttpContext.WriteProblemAsync(403, "ACCESS_DENIED", "Access denied."),
+            OnForbidden = context =>
+                context.HttpContext.WriteProblemAsync(403, ApiErrorCodes.AccessDenied, "Access denied."),
         };
     }
 }

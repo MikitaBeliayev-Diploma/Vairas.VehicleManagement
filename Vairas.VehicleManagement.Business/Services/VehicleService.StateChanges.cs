@@ -17,7 +17,7 @@ public sealed partial class VehicleService
         VehicleRules.Revision(request.ExpectedVehicleRevision);
         if (!Enum.IsDefined(request.OperationType))
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         request = request with { Reason = VehicleRules.Text(request.Reason, 1000) };
@@ -32,13 +32,13 @@ public sealed partial class VehicleService
                 await s.FindAsync<StateChangeOperation>(
                     x => x.SchoolId == school && x.OperationId == prior.RequestId,
                     ct
-                ) ?? throw VehicleErrors.Dependency()
+                ) ?? throw new ServiceUnavailableException()
             );
         }
 
         if (!gate.Enabled)
         {
-            throw VehicleErrors.Dependency("SCHEDULING_INTEGRATION_NOT_READY");
+            throw new ServiceUnavailableException(ErrorMessages.SchedulingNotConnected);
         }
 
         await EnsureNoSaga(s, v, ct);
@@ -49,7 +49,7 @@ public sealed partial class VehicleService
                 : v.Status != VehicleStatus.Inactive
         )
         {
-            throw new UnprocessableEntityException("INVALID_STATE_TRANSITION");
+            throw new UnprocessableEntityException(ErrorMessages.InvalidStateTransition);
         }
 
         var now = await s.NowAsync(ct);
@@ -87,7 +87,7 @@ public sealed partial class VehicleService
             {
                 if (previous.OperationType != StateChangeType.Deactivate || previous.BlockId is null)
                 {
-                    throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+                    throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
                 }
 
                 operation.BlockId = previous.BlockId;
@@ -101,7 +101,7 @@ public sealed partial class VehicleService
                 is null
             )
             {
-                throw VehicleErrors.Dependency("VEHICLE_ORIGIN_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.VehicleOriginNotVerified);
             }
         }
 
@@ -138,7 +138,7 @@ public sealed partial class VehicleService
         var row = await s.FindAsync<StateChangeOperation>(
             x => x.SchoolId == school && x.VehicleId == vehicle && x.OperationId == operation,
             ct
-        ) ?? throw VehicleErrors.Missing();
+        ) ?? throw new NotFoundException();
         VehicleRules.Fresh(actor, await s.NowAsync(ct));
         return VehicleRules.Response(row);
     }

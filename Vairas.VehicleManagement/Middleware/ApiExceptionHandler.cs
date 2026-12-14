@@ -1,11 +1,10 @@
 namespace Vairas.VehicleManagement.Middleware;
 
-/// <summary>
-/// Maps application exception categories to HTTP problem responses. Provider-specific database failures are translated
-/// at the persistence boundary (<see cref="DatabaseExceptionTranslator"/>) and never classified here.
-/// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
+    private const string RequestInvalidTitle = "The request is invalid.";
+    private const string UnexpectedErrorTitle = "An unexpected error occurred.";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken ct)
     {
         // A client that went away is not a server failure; there is nobody to answer.
@@ -14,37 +13,22 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             logger.LogInformation("Request canceled by the client");
             return true;
         }
+
         var (status, code, title) = exception switch
         {
-            BusinessException e => (StatusOf(e), e.Code, e.Message),
-            BadHttpRequestException e => (e.StatusCode, "INVALID_HTTP_REQUEST", "The request is invalid."),
-            _ => (500, "INTERNAL_ERROR", "An unexpected error occurred."),
+            VairasBaseException e => (e.ToStatusCode(), e.ToErrorCode(), e.Message),
+            BadHttpRequestException e => (e.StatusCode, ApiErrorCodes.InvalidHttpRequest, RequestInvalidTitle),
+            _ => (StatusCodes.Status500InternalServerError, ApiErrorCodes.InternalError, UnexpectedErrorTitle),
         };
-        // Never log exception messages: database/dependency errors can contain private parameters.
-        var failure =
-            exception as PersistenceFailureException ?? exception.InnerException as PersistenceFailureException;
+        // The whole exception goes to the log; the client only ever sees the status, the code and the title.
         logger.Log(
             status >= 500 ? LogLevel.Error : LogLevel.Warning,
-            "Request failed: {Code}; exception type {ExceptionType}; sqlstate {SqlState}; constraint {Constraint}",
+            exception,
+            "Request failed: {Code}, correlation {CorrelationId}",
             code,
-            exception.GetType().Name,
-            failure?.SqlState,
-            failure?.Constraint
+            CorrelationMiddleware.Id(http)
         );
         await http.WriteProblemAsync(status, code, title, ct);
         return true;
     }
-
-    private static int StatusOf(BusinessException exception) =>
-        exception switch
-        {
-            BadRequestException => StatusCodes.Status400BadRequest,
-            UnauthorizedException => StatusCodes.Status401Unauthorized,
-            ForbiddenException => StatusCodes.Status403Forbidden,
-            NotFoundException => StatusCodes.Status404NotFound,
-            ConflictException => StatusCodes.Status409Conflict,
-            UnprocessableEntityException => StatusCodes.Status422UnprocessableEntity,
-            ServiceUnavailableException => StatusCodes.Status503ServiceUnavailable,
-            _ => StatusCodes.Status500InternalServerError,
-        };
 }

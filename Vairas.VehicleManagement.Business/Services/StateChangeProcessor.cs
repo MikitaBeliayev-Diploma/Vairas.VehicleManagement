@@ -73,7 +73,7 @@ public sealed class StateChangeProcessor(
                     await ReleaseSchedulingBlockAsync(work, item, token, ct);
                     break;
                 default:
-                    throw VehicleErrors.Dependency("UNKNOWN_SAGA_STATE");
+                    throw new ServiceUnavailableException(ErrorMessages.UnknownStateChangeStep);
             }
 
             VehicleTelemetry.SagaSteps.Add(1, new KeyValuePair<string, object?>("step", step.ToString()));
@@ -96,7 +96,7 @@ public sealed class StateChangeProcessor(
             || result.Status == "Rejected" && result.BlockId.HasValue
         )
         {
-            throw VehicleErrors.Dependency("INVALID_BLOCK_OUTCOME");
+            throw new ServiceUnavailableException(ErrorMessages.InvalidBlockOutcome);
         }
     }
 
@@ -111,7 +111,7 @@ public sealed class StateChangeProcessor(
         var row = await s.FindAsync<StateChangeOperation>(
             x => x.SchoolId == item.SchoolId && x.OperationId == item.ItemId,
             ct
-        ) ?? throw VehicleErrors.Missing();
+        ) ?? throw new NotFoundException();
         var now = await s.NowAsync(ct);
         if (row.LeaseToken != lease || row.LeaseUntil <= now)
         {
@@ -146,7 +146,7 @@ public sealed class StateChangeProcessor(
         var row = await s.FindAsync<StateChangeOperation>(
             x => x.SchoolId == item.SchoolId && x.OperationId == item.ItemId,
             ct
-        ) ?? throw VehicleErrors.Missing();
+        ) ?? throw new NotFoundException();
         var now = await s.NowAsync(ct);
         if (row.LeaseToken != lease || row.LeaseUntil <= now)
         {
@@ -155,11 +155,11 @@ public sealed class StateChangeProcessor(
 
         if (validUntil <= now)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         var vehicle = await s.FindAsync<Vehicle>(x => x.SchoolId == item.SchoolId && x.VehicleId == row.VehicleId, ct)
-            ?? throw VehicleErrors.Missing();
+            ?? throw new NotFoundException();
         VehicleRules.Match(basis.ExpectedVehicleRevision, vehicle.Revision);
         var categories = await s.ListAsync<VehicleCategory>(
             x => x.SchoolId == item.SchoolId && x.VehicleId == row.VehicleId,
@@ -169,7 +169,7 @@ public sealed class StateChangeProcessor(
         var expected = row.OperationType == StateChangeType.Deactivate ? VehicleStatus.Active : VehicleStatus.Inactive;
         if (vehicle.Status != expected)
         {
-            throw new UnprocessableEntityException("INVALID_STATE_TRANSITION");
+            throw new UnprocessableEntityException(ErrorMessages.InvalidStateTransition);
         }
 
         vehicle.Status =
@@ -256,7 +256,7 @@ public sealed class StateChangeProcessor(
                 if (result.Status == "Rejected")
                 {
                     row.Status = SagaStatus.Rejected;
-                    row.ErrorCode = result.ErrorCode ?? "SCHEDULING_CONFLICT";
+                    row.ErrorCode = result.ErrorCode ?? StateChangeFailureCodes.SchedulingConflict;
                 }
                 else
                 {
@@ -283,7 +283,7 @@ public sealed class StateChangeProcessor(
         {
             if (work.BlockOperationId is not Guid owningOperation)
             {
-                throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
             }
 
             var block = await gate.OutcomeAsync(work.SchoolId, owningOperation, ct);
@@ -294,7 +294,7 @@ public sealed class StateChangeProcessor(
                 || block.VehicleId != work.VehicleId
             )
             {
-                throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+                throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
             }
         }
 
@@ -314,7 +314,7 @@ public sealed class StateChangeProcessor(
     {
         if (work.BlockId is not Guid blockId || work.BlockOperationId is not Guid blockOperation)
         {
-            throw VehicleErrors.Dependency("BLOCK_NOT_VERIFIED");
+            throw new ServiceUnavailableException(ErrorMessages.BlockNotVerified);
         }
 
         var compensating = work.OperationType == StateChangeType.Deactivate;
@@ -327,7 +327,7 @@ public sealed class StateChangeProcessor(
                 vehicle = await s.FindAsync<Vehicle>(
                     x => x.SchoolId == item.SchoolId && x.VehicleId == work.VehicleId,
                     ct
-                ) ?? throw VehicleErrors.Missing();
+                ) ?? throw new NotFoundException();
             }
 
             if (vehicle.Status != VehicleStatus.Active)
@@ -361,7 +361,7 @@ public sealed class StateChangeProcessor(
             || release.OperationId != work.ReleaseOperationId
         )
         {
-            throw VehicleErrors.Dependency("BLOCK_RELEASE_UNCERTAIN");
+            throw new ServiceUnavailableException(ErrorMessages.BlockReleaseUncertain);
         }
 
         await Save(
@@ -381,7 +381,7 @@ public sealed class StateChangeProcessor(
         CancellationToken ct
     )
     {
-        var code = e is BusinessException ve ? ve.Code : "DEPENDENCY_UNAVAILABLE";
+        var code = StateChangeFailureCodes.From(e);
         await Save(
             item,
             token,

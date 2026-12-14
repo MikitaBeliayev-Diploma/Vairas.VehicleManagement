@@ -20,6 +20,7 @@ public sealed class PostgresEnvironment : IAsyncDisposable
     public TestUsers Users { get; } = new();
     public TestGate Gate { get; } = new() { Enabled = false };
     public TestPublisher Publisher { get; } = new();
+    public ServerLog ServerLog { get; } = new();
     public VehicleFactory Factory { get; private set; } = null!;
     public HttpClient Client { get; private set; } = null!;
 

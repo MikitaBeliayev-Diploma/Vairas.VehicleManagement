@@ -21,7 +21,7 @@ public sealed partial class VehicleService(
 
     private static async Task<Vehicle> Find(IVehicleSession s, Guid school, Guid vehicle, CancellationToken ct) =>
         await s.FindAsync<Vehicle>(x => x.SchoolId == school && x.VehicleId == vehicle, ct)
-        ?? throw VehicleErrors.Missing();
+        ?? throw new NotFoundException();
 
     private static async Task<VehicleResponse> Dto(IVehicleSession s, Vehicle v, CancellationToken ct) =>
         new(
@@ -46,11 +46,34 @@ public sealed partial class VehicleService(
                 .ToArray()
         );
 
+    /// <summary>
+    /// A registration is unique inside a school. The database enforces it with a unique index, but that would only
+    /// fail at commit as a server error; all writers of one school are serialized, so checking first is reliable.
+    /// </summary>
+    private static async Task EnsureRegistrationIsFree(
+        IVehicleSession s,
+        Guid school,
+        string countryCode,
+        string number,
+        Guid? except,
+        CancellationToken ct
+    )
+    {
+        var taken = await s.FindAsync<Vehicle>(
+            x => x.SchoolId == school && x.RegistrationCountryCode == countryCode && x.RegistrationNumber == number,
+            ct
+        );
+        if (taken is not null && taken.VehicleId != except)
+        {
+            throw new ConflictException(ErrorMessages.RegistrationAlreadyUsed);
+        }
+    }
+
     private static async Task EnsureNoSaga(IVehicleSession s, Vehicle v, CancellationToken ct)
     {
         if (await HasPendingStateChangeAsync(s, v.SchoolId, v.VehicleId, ct))
         {
-            throw VehicleErrors.Conflict("STATE_CHANGE_IN_PROGRESS");
+            throw new ConflictException(ErrorMessages.StateChangeInProgress);
         }
     }
 
@@ -87,7 +110,7 @@ public sealed partial class VehicleService(
         );
         if (row is not null && row.Fingerprint != fingerprint)
         {
-            throw VehicleErrors.Conflict("IDEMPOTENCY_MISMATCH");
+            throw new ConflictException(ErrorMessages.IdempotencyKeyReused);
         }
 
         return row;
@@ -96,7 +119,7 @@ public sealed partial class VehicleService(
     private static MutationResponse Saved(CommandRequest row) =>
         (
             JsonSerializer.Deserialize<MutationResponse>(row.ResponseJson!, VehicleRules.Json)
-            ?? throw VehicleErrors.Dependency()
+            ?? throw new ServiceUnavailableException()
         ) with
         {
             Replayed = true,

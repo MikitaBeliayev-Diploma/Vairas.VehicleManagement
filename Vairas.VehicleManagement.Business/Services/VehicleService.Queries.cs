@@ -22,7 +22,7 @@ public sealed partial class VehicleService
     {
         if (limit is < 1 or > 100)
         {
-            throw VehicleErrors.Invalid();
+            throw new BadRequestException();
         }
 
         if (after.HasValue)
@@ -112,7 +112,7 @@ public sealed partial class VehicleService
             var binding = await users.TeacherAsync(teacher, ct);
             if (binding.ProfileId != teacher || binding.Kind != "Teacher" || binding.UserId != authority.TeacherUserId)
             {
-                throw VehicleErrors.Dependency();
+                throw new ServiceUnavailableException();
             }
 
             sourceAllowed = binding.Active;
@@ -133,7 +133,7 @@ public sealed partial class VehicleService
         var current = await Find(final, school, vehicle, ct);
         if (current.Revision != v.Revision || until <= await final.NowAsync(ct))
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         pending |= await HasPendingStateChangeAsync(final, school, vehicle, ct);

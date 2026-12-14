@@ -39,7 +39,7 @@ public sealed class WorkloadTokens(
             using var response = await clients.CreateClient("dependencies").SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                throw VehicleErrors.Dependency();
+                throw new ServiceUnavailableException();
             }
 
             var result = await response.Content.ReadFromJsonAsync<Token>(ct);
@@ -50,7 +50,7 @@ public sealed class WorkloadTokens(
                 || result.ExpiresIn <= 30
             )
             {
-                throw VehicleErrors.Dependency();
+                throw new ServiceUnavailableException();
             }
 
             token = result.AccessToken;
@@ -62,7 +62,7 @@ public sealed class WorkloadTokens(
                 || e is OperationCanceledException && !ct.IsCancellationRequested
             )
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
         finally
         {

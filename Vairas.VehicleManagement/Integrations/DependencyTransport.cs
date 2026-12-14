@@ -30,7 +30,7 @@ public sealed class DependencyTransport(IHttpClientFactory clients, IWorkloadTok
         catch (Exception e)
             when (e is HttpRequestException || e is OperationCanceledException && !ct.IsCancellationRequested)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
     }
 
@@ -45,27 +45,27 @@ public sealed class DependencyTransport(IHttpClientFactory clients, IWorkloadTok
         using var response = await RequestAsync(origin, route, body, ct, userToken);
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
         {
-            throw VehicleErrors.Denied();
+            throw new ForbiddenException();
         }
 
         if (response.StatusCode == HttpStatusCode.Unauthorized && userToken is not null)
         {
-            throw new UnauthorizedException("SESSION_INVALID");
+            throw new UnauthorizedException(ErrorMessages.SessionInvalid);
         }
 
         if (!response.IsSuccessStatusCode)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         try
         {
             return await response.Content.ReadFromJsonAsync<T>(VehicleRules.Json, ct)
-                ?? throw VehicleErrors.Dependency();
+                ?? throw new ServiceUnavailableException();
         }
         catch (JsonException)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
     }
 }

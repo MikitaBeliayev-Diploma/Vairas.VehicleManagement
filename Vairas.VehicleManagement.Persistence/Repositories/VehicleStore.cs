@@ -8,10 +8,7 @@ public sealed class VehicleStore(IDbContextFactory<VehicleDbContext> factory) : 
         return await db.Database.SqlQueryRaw<WorkHealth>("SELECT * FROM public.vm_work_health()").SingleAsync(ct);
     }
 
-    public Task<IVehicleSession> OpenAsync(Guid schoolId, bool write, CancellationToken ct) =>
-        DatabaseExceptionTranslator.GuardAsync(() => OpenCoreAsync(schoolId, write, ct));
-
-    private async Task<IVehicleSession> OpenCoreAsync(Guid schoolId, bool write, CancellationToken ct)
+    public async Task<IVehicleSession> OpenAsync(Guid schoolId, bool write, CancellationToken ct)
     {
         var db = await factory.CreateDbContextAsync(ct);
         try
@@ -59,13 +56,9 @@ public sealed class VehicleStore(IDbContextFactory<VehicleDbContext> factory) : 
     private sealed class Session(VehicleDbContext db, IDbContextTransaction transaction) : IVehicleSession
     {
         public Task<T?> FindAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
-            where T : class =>
-            DatabaseExceptionTranslator.GuardAsync(() => db.Set<T>().SingleOrDefaultAsync(predicate, ct));
+            where T : class => db.Set<T>().SingleOrDefaultAsync(predicate, ct);
 
-        public Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
-            where T : class => DatabaseExceptionTranslator.GuardAsync(() => ListCoreAsync(predicate, ct));
-
-        private async Task<IReadOnlyList<T>> ListCoreAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
+        public async Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
             where T : class
         {
             var rows = await db.Set<T>().Where(predicate).ToListAsync(ct);
@@ -104,12 +97,11 @@ public sealed class VehicleStore(IDbContextFactory<VehicleDbContext> factory) : 
         public void Remove<T>(T entity)
             where T : class => db.Remove(entity);
 
-        public Task CommitAsync(CancellationToken ct) =>
-            DatabaseExceptionTranslator.GuardAsync(async () =>
-            {
-                await db.SaveChangesAsync(ct);
-                await transaction.CommitAsync(ct);
-            });
+        public async Task CommitAsync(CancellationToken ct)
+        {
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         public async ValueTask DisposeAsync()
         {

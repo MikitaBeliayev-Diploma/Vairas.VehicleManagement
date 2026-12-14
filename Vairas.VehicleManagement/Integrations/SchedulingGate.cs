@@ -40,7 +40,8 @@ public sealed class SchedulingGate(
         );
         if (response.StatusCode == HttpStatusCode.Conflict)
         {
-            return await OutcomeAsync(school, operation, ct) ?? throw VehicleErrors.Dependency("BLOCK_OUTCOME_UNKNOWN");
+            return await OutcomeAsync(school, operation, ct)
+                ?? throw new ServiceUnavailableException(ErrorMessages.BlockOutcomeUnknown);
         }
 
         return await Read(response, ct);
@@ -71,7 +72,7 @@ public sealed class SchedulingGate(
         var result = await Read(response, ct);
         if (result.OperationId != owningOperation || result.BlockId != block)
         {
-            throw VehicleErrors.Dependency("BLOCK_RELEASE_UNCERTAIN");
+            throw new ServiceUnavailableException(ErrorMessages.BlockReleaseUncertain);
         }
 
         return result with
@@ -84,7 +85,7 @@ public sealed class SchedulingGate(
     {
         if (!Enabled)
         {
-            throw VehicleErrors.Dependency("SCHEDULING_INTEGRATION_NOT_READY");
+            throw new ServiceUnavailableException(ErrorMessages.SchedulingNotConnected);
         }
     }
 
@@ -92,17 +93,17 @@ public sealed class SchedulingGate(
     {
         if (!response.IsSuccessStatusCode)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
 
         try
         {
             return await response.Content.ReadFromJsonAsync<BlockResult>(VehicleRules.Json, ct)
-                ?? throw VehicleErrors.Dependency();
+                ?? throw new ServiceUnavailableException();
         }
         catch (JsonException)
         {
-            throw VehicleErrors.Dependency();
+            throw new ServiceUnavailableException();
         }
     }
 }

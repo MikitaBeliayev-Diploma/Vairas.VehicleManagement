@@ -9,7 +9,7 @@ public sealed class TestUsers : IUserProfiles
     {
         if (Inactive.Contains(userId))
         {
-            throw VehicleErrors.Denied();
+            throw new ForbiddenException();
         }
 
         return Task.CompletedTask;
