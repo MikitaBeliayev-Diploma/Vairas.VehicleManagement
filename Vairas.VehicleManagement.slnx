@@ -3,6 +3,7 @@
   <Project Path="Vairas.VehicleManagement.Business/Vairas.VehicleManagement.Business.csproj" />
   <Project Path="Vairas.VehicleManagement.Business.Tests/Vairas.VehicleManagement.Business.Tests.csproj" />
   <Project Path="Vairas.VehicleManagement.Domain/Vairas.VehicleManagement.Domain.csproj" />
+  <Project Path="Vairas.VehicleManagement.Domain.Tests/Vairas.VehicleManagement.Domain.Tests.csproj" />
   <Project Path="Vairas.VehicleManagement.Persistence/Vairas.VehicleManagement.Persistence.csproj" />
   <Project Path="Vairas.VehicleManagement.Tests/Vairas.VehicleManagement.Tests.csproj" />
 </Solution>

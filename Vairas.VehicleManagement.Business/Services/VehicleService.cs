@@ -8,9 +8,8 @@ namespace Vairas.VehicleManagement.Business.Services;
 public sealed class VehicleService(
     IUnitOfWork unitOfWork,
     IVehicleRepository vehicles,
-    IStateChangeOperationRepository stateChanges,
     IVehicleCommandJournal journal,
-    IVehicleBlockVerifier blocks,
+    IVehicleEditGuard editGuard,
     IVehicleAuthorizationService authorization,
     ICategoryCatalogue catalogue,
     TimeProvider clock
@@ -154,7 +153,7 @@ public sealed class VehicleService(
             return saved;
         }
 
-        await EnsureNoStateChangeInProgressAsync(vehicle, ct);
+        await editGuard.EnsureNoStateChangeInProgressAsync(vehicle, ct);
         VehicleCommandValidator.RequireCurrentRevision(command.ExpectedRevision, vehicle.Revision);
         await EnsureRegistrationIsFreeAsync(
             command.SchoolId,
@@ -163,14 +162,15 @@ public sealed class VehicleService(
             command.VehicleId,
             ct
         );
-        vehicle.RegistrationCountryCode = command.RegistrationCountryCode;
-        vehicle.RegistrationNumber = command.RegistrationNumber;
-        vehicle.Manufacturer = command.Manufacturer;
-        vehicle.Model = command.Model;
-        vehicle.ManufactureYear = command.ManufactureYear;
-        vehicle.Transmission = command.Transmission;
-        vehicle.Revision++;
-        vehicle.UpdatedAt = await unitOfWork.GetDatabaseTimeAsync(ct);
+        vehicle.ChangeDetails(
+            command.RegistrationCountryCode,
+            command.RegistrationNumber,
+            command.Manufacturer,
+            command.Model,
+            command.ManufactureYear,
+            command.Transmission,
+            await unitOfWork.GetDatabaseTimeAsync(ct)
+        );
         return await CompleteAsync(transaction, context, vehicle, command.ExpectedRevision, ct);
     }
 
@@ -200,7 +200,7 @@ public sealed class VehicleService(
             return saved;
         }
 
-        var verified = await RequireEditableAsync(command.SchoolId, command.VehicleId, actor, ct);
+        var verified = await editGuard.RequireEditableAsync(command.SchoolId, command.VehicleId, actor, ct);
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(command.SchoolId, write: true, ct);
         var vehicle = await FindVehicleAsync(command.SchoolId, command.VehicleId, ct);
@@ -210,7 +210,7 @@ public sealed class VehicleService(
             return saved;
         }
 
-        await EnsureUnchangedSinceVerifiedAsync(vehicle, verified, command.ExpectedRevision, ct);
+        await editGuard.EnsureUnchangedSinceVerifiedAsync(vehicle, verified, command.ExpectedRevision, ct);
         var current = await vehicles.ListCategoriesAsync(command.SchoolId, command.VehicleId, ct);
         foreach (var removed in current.Where(x => !categories.Contains(x.CategoryCode, StringComparer.Ordinal)))
         {
@@ -222,8 +222,7 @@ public sealed class VehicleService(
             vehicles.AddCategory(NewCategory(vehicle, code));
         }
 
-        vehicle.Revision++;
-        vehicle.UpdatedAt = await unitOfWork.GetDatabaseTimeAsync(ct);
+        vehicle.MarkChanged(await unitOfWork.GetDatabaseTimeAsync(ct));
         return await CompleteAsync(transaction, context, vehicle, command.ExpectedRevision, ct);
     }
 
@@ -252,7 +251,7 @@ public sealed class VehicleService(
             return saved;
         }
 
-        var verified = await RequireEditableAsync(command.SchoolId, command.VehicleId, actor, ct);
+        var verified = await editGuard.RequireEditableAsync(command.SchoolId, command.VehicleId, actor, ct);
         // Each teacher is assigned under the school membership that is current right now.
         var memberships = new Dictionary<Guid, Guid>();
         foreach (var teacherId in command.TeacherIds)
@@ -278,7 +277,7 @@ public sealed class VehicleService(
             return saved;
         }
 
-        await EnsureUnchangedSinceVerifiedAsync(vehicle, verified, command.ExpectedRevision, ct);
+        await editGuard.EnsureUnchangedSinceVerifiedAsync(vehicle, verified, command.ExpectedRevision, ct);
         var current = await vehicles.ListTeacherAssignmentsAsync(command.SchoolId, command.VehicleId, ct);
         foreach (var removed in current.Where(x => !memberships.ContainsKey(x.TeacherId)))
         {
@@ -304,13 +303,11 @@ public sealed class VehicleService(
             }
             else if (assignment.SchoolMembershipId != membershipId)
             {
-                assignment.SchoolMembershipId = membershipId;
-                assignment.AssignedAt = now;
+                assignment.Rebind(membershipId, now);
             }
         }
 
-        vehicle.Revision++;
-        vehicle.UpdatedAt = now;
+        vehicle.MarkChanged(now);
         return await CompleteAsync(transaction, context, vehicle, command.ExpectedRevision, ct);
     }
 
@@ -367,68 +364,6 @@ public sealed class VehicleService(
         {
             throw new ConflictException(ErrorMessages.RegistrationAlreadyUsed);
         }
-    }
-
-    private async Task EnsureNoStateChangeInProgressAsync(Vehicle vehicle, CancellationToken ct)
-    {
-        if (await stateChanges.HasUnfinishedAsync(vehicle.SchoolId, vehicle.VehicleId, ct))
-        {
-            throw new ConflictException(ErrorMessages.StateChangeInProgress);
-        }
-    }
-
-    /// <summary>
-    /// Categories and teachers may change only while the vehicle cannot be booked: it is inactive and, if it was ever
-    /// active, Scheduling still holds the block of its last deactivation. Scheduling is asked before the writing
-    /// transaction, because a database lock is never held during a remote call.
-    /// </summary>
-    private async Task<Vehicle> RequireEditableAsync(
-        Guid schoolId,
-        Guid vehicleId,
-        VehicleActor actor,
-        CancellationToken ct
-    )
-    {
-        Vehicle vehicle;
-        StateChangeOperation? deactivation;
-        await using (var transaction = await unitOfWork.BeginTransactionAsync(schoolId, write: false, ct))
-        {
-            vehicle = await FindVehicleAsync(schoolId, vehicleId, ct);
-            await EnsureNoStateChangeInProgressAsync(vehicle, ct);
-            if (vehicle.Status != VehicleStatus.Inactive)
-            {
-                throw new ConflictException(ErrorMessages.VehicleMustBeInactive);
-            }
-
-            deactivation = await blocks.FindBlockingDeactivationAsync(schoolId, vehicleId, ct);
-        }
-
-        if (deactivation is not null)
-        {
-            await blocks.RequireActiveBlockAsync(
-                schoolId,
-                vehicleId,
-                deactivation.OperationId,
-                deactivation.BlockId,
-                ct
-            );
-        }
-
-        authorization.RequireValidSession(actor, clock.GetUtcNow());
-        return vehicle;
-    }
-
-    /// <summary>The writing transaction repeats the checks: the vehicle may have changed while Scheduling was asked.</summary>
-    private async Task EnsureUnchangedSinceVerifiedAsync(
-        Vehicle vehicle,
-        Vehicle verified,
-        long expectedRevision,
-        CancellationToken ct
-    )
-    {
-        await EnsureNoStateChangeInProgressAsync(vehicle, ct);
-        VehicleCommandValidator.RequireCurrentRevision(verified.Revision, vehicle.Revision);
-        VehicleCommandValidator.RequireCurrentRevision(expectedRevision, vehicle.Revision);
     }
 
     /// <summary>Records the command with its result and commits.</summary>

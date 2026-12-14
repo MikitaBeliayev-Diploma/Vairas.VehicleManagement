@@ -9,6 +9,7 @@ public static class DependencyInjection
         services.AddScoped<IVehicleAuthorizationService, VehicleAuthorizationService>();
         services.AddScoped<IVehicleCommandJournal, VehicleCommandJournal>();
         services.AddScoped<IVehicleBlockVerifier, VehicleBlockVerifier>();
+        services.AddScoped<IVehicleEditGuard, VehicleEditGuard>();
         services.AddScoped<IVehicleService, VehicleService>();
         services.AddScoped<IVehicleStateChangeService, VehicleStateChangeService>();
         services.AddScoped<IVehicleEligibilityService, VehicleEligibilityService>();

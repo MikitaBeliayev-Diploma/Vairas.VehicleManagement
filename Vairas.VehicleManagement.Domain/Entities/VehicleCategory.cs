@@ -2,7 +2,7 @@ namespace Vairas.VehicleManagement.Domain.Entities;
 
 public sealed class VehicleCategory
 {
-    public Guid VehicleId { get; set; }
-    public Guid SchoolId { get; set; }
-    public string CategoryCode { get; set; } = "";
+    public required Guid VehicleId { get; init; }
+    public required Guid SchoolId { get; init; }
+    public string CategoryCode { get; init; } = "";
 }

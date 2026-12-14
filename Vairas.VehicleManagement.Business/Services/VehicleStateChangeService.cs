@@ -96,8 +96,7 @@ public sealed class VehicleStateChangeService(
             var deactivation = await blocks.FindBlockingDeactivationAsync(command.SchoolId, command.VehicleId, ct);
             if (deactivation is not null)
             {
-                operation.BlockId = deactivation.BlockId;
-                operation.BlockOperationId = deactivation.OperationId;
+                operation.AttachBlock(deactivation.BlockId, deactivation.OperationId);
             }
         }
 

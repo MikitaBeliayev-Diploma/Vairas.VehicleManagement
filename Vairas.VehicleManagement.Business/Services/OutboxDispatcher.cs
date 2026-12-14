@@ -38,23 +38,23 @@ public sealed class OutboxDispatcher(IUnitOfWork unitOfWork, IOutboxRepository o
         var current = await outbox.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
         var now = await unitOfWork.GetDatabaseTimeAsync(ct);
         // The lease was lost while publishing: another worker owns the message now.
-        if (current.LeaseToken != lease || current.LeaseUntil <= now)
+        if (!current.IsLeasedBy(lease, now))
         {
             return true;
         }
 
-        current.LeaseToken = null;
-        current.LeaseUntil = null;
         if (sent)
         {
-            current.PublishedAt = now;
+            current.MarkPublished(now);
             VehicleTelemetry.EventsPublished.Add(1);
         }
         else
         {
-            current.NextAttemptAt = now.AddSeconds(
-                Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(current.Attempts, MaxRetryExponent)))
-                    + Random.Shared.Next(RetryJitterSeconds)
+            current.ScheduleRetry(
+                now.AddSeconds(
+                    Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(current.Attempts, MaxRetryExponent)))
+                        + Random.Shared.Next(RetryJitterSeconds)
+                )
             );
         }
 
@@ -72,14 +72,12 @@ public sealed class OutboxDispatcher(IUnitOfWork unitOfWork, IOutboxRepository o
         await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
         var message = await outbox.FindAsync(item.SchoolId, item.ItemId, ct);
         var now = await unitOfWork.GetDatabaseTimeAsync(ct);
-        if (message is null || message.PublishedAt.HasValue || message.NextAttemptAt > now || message.LeaseUntil > now)
+        if (message is null || !message.CanBeClaimed(now))
         {
             return null;
         }
 
-        message.LeaseToken = lease;
-        message.LeaseUntil = now + LeaseDuration;
-        message.Attempts++;
+        message.Lease(lease, now + LeaseDuration);
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return message;

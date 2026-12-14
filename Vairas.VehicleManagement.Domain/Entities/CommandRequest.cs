@@ -2,13 +2,13 @@ namespace Vairas.VehicleManagement.Domain.Entities;
 
 public sealed class CommandRequest
 {
-    public Guid RequestId { get; set; }
-    public Guid SchoolId { get; set; }
-    public Guid ActorUserId { get; set; }
-    public string IdempotencyKey { get; set; } = "";
-    public string CommandName { get; set; } = "";
-    public string Fingerprint { get; set; } = "";
-    public Guid VehicleId { get; set; }
-    public string? ResponseJson { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
+    public required Guid RequestId { get; init; }
+    public required Guid SchoolId { get; init; }
+    public required Guid ActorUserId { get; init; }
+    public string IdempotencyKey { get; init; } = "";
+    public string CommandName { get; init; } = "";
+    public string Fingerprint { get; init; } = "";
+    public required Guid VehicleId { get; init; }
+    public string? ResponseJson { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
 }

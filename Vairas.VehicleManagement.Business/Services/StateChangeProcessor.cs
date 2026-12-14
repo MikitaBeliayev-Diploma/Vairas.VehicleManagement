@@ -38,7 +38,7 @@ public sealed class StateChangeProcessor(
             return false;
         }
 
-        var step = work.Status == SagaStatus.NeedsRecovery ? work.ResumeStatus : work.Status;
+        var step = work.CurrentStep;
         using var activity = new Activity("vehicle.saga.transition")
             .SetIdFormat(ActivityIdFormat.W3C)
             .AddBaggage("correlationId", work.CorrelationId)
@@ -65,20 +65,12 @@ public sealed class StateChangeProcessor(
         await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
         var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct);
         var now = await unitOfWork.GetDatabaseTimeAsync(ct);
-        if (
-            operation is null
-            || IsFinished(operation.Status)
-            || operation.NextAttemptAt > now
-            || operation.LeaseUntil > now
-        )
+        if (operation is null || !operation.CanBeClaimed(now))
         {
             return null;
         }
 
-        operation.LeaseToken = lease;
-        operation.LeaseUntil = now + LeaseDuration;
-        operation.Attempts++;
-        operation.UpdatedAt = now;
+        operation.Lease(lease, now + LeaseDuration, now);
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return operation;
@@ -97,18 +89,20 @@ public sealed class StateChangeProcessor(
             SagaStatus.Pending => SaveAsync(
                 item,
                 lease,
-                (operation, _) =>
-                    operation.Status =
+                (operation, now) =>
+                    operation.MoveTo(
                         operation.OperationType == StateChangeType.Deactivate
                             ? SagaStatus.Blocking
                             : SagaStatus.ApplyingVehicleState,
+                        now
+                    ),
                 ct
             ),
             SagaStatus.Blocking => BlockSchedulingAsync(work, item, lease, ct),
             SagaStatus.SchedulingBlocked => SaveAsync(
                 item,
                 lease,
-                (operation, _) => operation.Status = SagaStatus.ApplyingVehicleState,
+                (operation, now) => operation.MoveTo(SagaStatus.ApplyingVehicleState, now),
                 ct
             ),
             SagaStatus.ApplyingVehicleState => ApplyVehicleStateAsync(work, item, lease, ct),
@@ -126,18 +120,16 @@ public sealed class StateChangeProcessor(
         await SaveAsync(
             item,
             lease,
-            (operation, _) =>
+            (operation, now) =>
             {
                 if (result.Status == BlockStatuses.Rejected)
                 {
-                    operation.Status = SagaStatus.Rejected;
-                    operation.ErrorCode = result.ErrorCode ?? StateChangeFailureCodes.SchedulingConflict;
+                    operation.Reject(result.ErrorCode ?? StateChangeFailureCodes.SchedulingConflict, now);
                 }
                 else
                 {
-                    operation.BlockId = result.BlockId;
-                    operation.BlockOperationId = work.OperationId;
-                    operation.Status = SagaStatus.SchedulingBlocked;
+                    operation.AttachBlock(result.BlockId, work.OperationId);
+                    operation.MoveTo(SagaStatus.SchedulingBlocked, now);
                 }
             },
             ct
@@ -197,7 +189,7 @@ public sealed class StateChangeProcessor(
         await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
         var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
         var now = await unitOfWork.GetDatabaseTimeAsync(ct);
-        if (!OwnsLease(operation, lease, now))
+        if (!operation.IsLeasedBy(lease, now))
         {
             return;
         }
@@ -217,18 +209,8 @@ public sealed class StateChangeProcessor(
             throw new UnprocessableEntityException(ErrorMessages.InvalidStateTransition);
         }
 
-        vehicle.Status = deactivating ? VehicleStatus.Inactive : VehicleStatus.Active;
-        vehicle.Revision++;
-        vehicle.UpdatedAt = now;
-        operation.ResultVehicleStatus = vehicle.Status;
-        // A reactivated vehicle still has to give its block back to Scheduling.
-        operation.Status =
-            !deactivating && operation.BlockId.HasValue ? SagaStatus.ReleasingBlock : SagaStatus.Completed;
-        operation.LeaseToken = null;
-        operation.LeaseUntil = null;
-        operation.NextAttemptAt = now;
-        operation.UpdatedAt = now;
-        operation.ErrorCode = null;
+        vehicle.ChangeStatus(deactivating ? VehicleStatus.Inactive : VehicleStatus.Active, now);
+        operation.CompleteVehicleChange(vehicle.Status, now);
         operations.Add(
             new VehicleOperation
             {
@@ -267,16 +249,7 @@ public sealed class StateChangeProcessor(
         if (compensating && !await IsVehicleActiveAsync(item.SchoolId, work.VehicleId, ct))
         {
             // The deactivation was applied after all: the block must stay.
-            await SaveAsync(
-                item,
-                lease,
-                (operation, _) =>
-                {
-                    operation.Status = SagaStatus.Completed;
-                    operation.ErrorCode = null;
-                },
-                ct
-            );
+            await SaveAsync(item, lease, (operation, now) => operation.MoveTo(SagaStatus.Completed, now), ct);
             return;
         }
 
@@ -301,7 +274,7 @@ public sealed class StateChangeProcessor(
         await SaveAsync(
             item,
             lease,
-            (operation, _) => operation.Status = compensating ? SagaStatus.Rejected : SagaStatus.Completed,
+            (operation, now) => operation.MoveTo(compensating ? SagaStatus.Rejected : SagaStatus.Completed, now),
             ct
         );
     }
@@ -335,31 +308,35 @@ public sealed class StateChangeProcessor(
                 var final =
                     step == SagaStatus.ApplyingVehicleState
                     && failure is ForbiddenException or UnprocessableEntityException;
-                var compensate = final && work.OperationType == StateChangeType.Deactivate && work.BlockId.HasValue;
-                operation.Status =
-                    compensate ? SagaStatus.ReleasingBlock
-                    : final ? SagaStatus.Rejected
-                    : SagaStatus.NeedsRecovery;
-                operation.ResumeStatus = compensate ? SagaStatus.ReleasingBlock : step;
-                // An interrupted compensation keeps the reason the deactivation failed for.
-                if (!(step == SagaStatus.ReleasingBlock && work.OperationType == StateChangeType.Deactivate))
+                if (!final)
                 {
-                    operation.ErrorCode = code;
+                    operation.ScheduleRetry(step, code, NextRetryAt(operation, now), now);
                 }
-
-                operation.NextAttemptAt = now.AddSeconds(
-                    Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(operation.Attempts, MaxRetryExponent)))
-                        + Random.Shared.Next(0, RetryJitterSeconds)
-                );
+                else if (work.OperationType == StateChangeType.Deactivate && work.BlockId.HasValue)
+                {
+                    operation.StartCompensation(code, now);
+                }
+                else
+                {
+                    operation.RejectFailedStep(step, code, now);
+                }
             },
             ct
         );
         VehicleTelemetry.RecoveryAttempts.Add(1, new KeyValuePair<string, object?>("code", code));
     }
 
+    private static DateTimeOffset NextRetryAt(StateChangeOperation operation, DateTimeOffset now)
+    {
+        return now.AddSeconds(
+            Math.Min(MaxRetryDelaySeconds, Math.Pow(2, Math.Min(operation.Attempts, MaxRetryExponent)))
+                + Random.Shared.Next(0, RetryJitterSeconds)
+        );
+    }
+
     /// <summary>
-    /// Stores the result of a step and gives the operation back. Nothing is stored when the lease was lost in the
-    /// meantime: another worker owns the operation then.
+    /// Stores the result of a step. The change moves the operation on and gives it back. Nothing is stored when the
+    /// lease was lost in the meantime: another worker owns the operation then.
     /// </summary>
     private async Task SaveAsync(
         WorkItem item,
@@ -371,41 +348,13 @@ public sealed class StateChangeProcessor(
         await using var transaction = await unitOfWork.BeginTransactionAsync(item.SchoolId, write: true, ct);
         var operation = await stateChanges.FindAsync(item.SchoolId, item.ItemId, ct) ?? throw new NotFoundException();
         var now = await unitOfWork.GetDatabaseTimeAsync(ct);
-        if (!OwnsLease(operation, lease, now))
+        if (!operation.IsLeasedBy(lease, now))
         {
             return;
         }
 
         change(operation, now);
-        operation.UpdatedAt = now;
-        operation.LeaseToken = null;
-        operation.LeaseUntil = null;
-        if (operation.Status != SagaStatus.NeedsRecovery)
-        {
-            operation.NextAttemptAt = now;
-            if (operation.Status != SagaStatus.Rejected && !IsCompensating(operation))
-            {
-                operation.ErrorCode = null;
-            }
-        }
-
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-    }
-
-    private static bool OwnsLease(StateChangeOperation operation, Guid lease, DateTimeOffset now)
-    {
-        return operation.LeaseToken == lease && operation.LeaseUntil > now;
-    }
-
-    private static bool IsFinished(SagaStatus status)
-    {
-        return status is SagaStatus.Completed or SagaStatus.Rejected;
-    }
-
-    /// <summary>A deactivation is in the release step only to undo its own block.</summary>
-    private static bool IsCompensating(StateChangeOperation operation)
-    {
-        return operation.OperationType == StateChangeType.Deactivate && operation.Status == SagaStatus.ReleasingBlock;
     }
 }

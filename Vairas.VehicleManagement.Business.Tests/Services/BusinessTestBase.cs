@@ -117,16 +117,15 @@ public abstract class BusinessTestBase
         Authorization = new(Schools.Object, Users.Object, Clock);
         Journal = new(CommandRequests.Object, Operations.Object);
         Blocks = new(StateChanges.Object, Operations.Object, Scheduling.Object);
-        Service = new(
+        var editGuard = new VehicleEditGuard(
             UnitOfWork.Object,
             Vehicles.Object,
             StateChanges.Object,
-            Journal,
             Blocks,
             Authorization,
-            Catalogue.Object,
             Clock
         );
+        Service = new(UnitOfWork.Object, Vehicles.Object, Journal, editGuard, Authorization, Catalogue.Object, Clock);
         StateChangeService = new(
             UnitOfWork.Object,
             Vehicles.Object,

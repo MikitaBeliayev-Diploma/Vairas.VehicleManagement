@@ -2,21 +2,21 @@ namespace Vairas.VehicleManagement.Domain.Entities;
 
 public sealed class VehicleOperation
 {
-    public Guid OperationId { get; set; }
-    public Guid SchoolId { get; set; }
-    public Guid VehicleId { get; set; }
-    public Guid? MaintenanceId { get; set; }
-    public Guid? ActorUserId { get; set; }
-    public string? ActorService { get; set; }
-    public Channel Channel { get; set; }
-    public string CommandName { get; set; } = "";
-    public string RequestFingerprint { get; set; } = "";
-    public long? ExpectedVehicleRevision { get; set; }
-    public long? ExpectedMaintenanceRevision { get; set; }
-    public long ResultingVehicleRevision { get; set; }
-    public long? ResultingMaintenanceRevision { get; set; }
-    public string? Reason { get; set; }
-    public Guid? ConfirmationId { get; set; }
-    public DateTimeOffset? ConfirmedAt { get; set; }
-    public DateTimeOffset RecordedAt { get; set; }
+    public required Guid OperationId { get; init; }
+    public required Guid SchoolId { get; init; }
+    public required Guid VehicleId { get; init; }
+    public Guid? MaintenanceId { get; init; }
+    public Guid? ActorUserId { get; init; }
+    public string? ActorService { get; init; }
+    public Channel Channel { get; init; }
+    public string CommandName { get; init; } = "";
+    public string RequestFingerprint { get; init; } = "";
+    public long? ExpectedVehicleRevision { get; init; }
+    public long? ExpectedMaintenanceRevision { get; init; }
+    public long ResultingVehicleRevision { get; init; }
+    public long? ResultingMaintenanceRevision { get; init; }
+    public string? Reason { get; init; }
+    public Guid? ConfirmationId { get; init; }
+    public DateTimeOffset? ConfirmedAt { get; init; }
+    public DateTimeOffset RecordedAt { get; init; }
 }
