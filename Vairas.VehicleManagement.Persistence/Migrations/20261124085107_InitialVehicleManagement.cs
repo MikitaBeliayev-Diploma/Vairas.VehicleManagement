@@ -27,7 +27,7 @@ public partial class InitialVehicleManagement : Migration
                 model = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
                 manufacture_year = table.Column<short>(type: "smallint", nullable: false),
                 transmission = table.Column<Transmission>(type: "vm_transmission", nullable: false),
-                status = table.Column<VehicleStatus>(type: "vm_vehicle_status", nullable: false, defaultValue: VehicleStatus.Inactive),
+                status = table.Column<VehicleStatus>(type: "vm_vehicle_status", nullable: false, defaultValueSql: "'Inactive'::vm_vehicle_status"),
                 revision = table.Column<long>(type: "bigint", nullable: false, defaultValue: 1L),
                 created_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: false)
@@ -80,7 +80,7 @@ public partial class InitialVehicleManagement : Migration
                 started_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: true),
                 completed_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: true),
                 cancelled_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: true),
-                status = table.Column<MaintenanceStatus>(type: "vm_maintenance_status", nullable: false, defaultValue: MaintenanceStatus.Scheduled),
+                status = table.Column<MaintenanceStatus>(type: "vm_maintenance_status", nullable: false, defaultValueSql: "'Scheduled'::vm_maintenance_status"),
                 comment = table.Column<string>(type: "text", nullable: true),
                 revision = table.Column<long>(type: "bigint", nullable: false, defaultValue: 1L),
                 created_at = table.Column<DateTimeOffset>(type: "timestamptz", nullable: false),

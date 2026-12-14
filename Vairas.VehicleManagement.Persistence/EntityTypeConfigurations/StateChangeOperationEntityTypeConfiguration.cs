@@ -18,6 +18,7 @@ public sealed class StateChangeOperationEntityTypeConfiguration : IEntityTypeCon
             .Property(x => x.ResumeStatus)
             .HasConversion<string>()
             .HasMaxLength(StateChangeOperationMetadata.StatusMaxLength);
+        builder.Property(x => x.ResultVehicleStatus).HasConversion<string>();
         builder.Property(x => x.Fingerprint).HasMaxLength(StateChangeOperationMetadata.FingerprintMaxLength);
         builder.Property(x => x.Reason).HasMaxLength(StateChangeOperationMetadata.ReasonMaxLength);
         builder.Property(x => x.CorrelationId).HasMaxLength(StateChangeOperationMetadata.CorrelationIdMaxLength);

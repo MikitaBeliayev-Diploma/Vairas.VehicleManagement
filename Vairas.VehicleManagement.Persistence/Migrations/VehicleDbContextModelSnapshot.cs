@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Vairas.VehicleManagement.Domain;
-using Vairas.VehicleManagement.Persistence;
+using Vairas.VehicleManagement.Persistence.DataAccess;
 
 #nullable disable
 
@@ -21,14 +20,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vm_channel", new[] { "Internal", "MCP", "Web" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vm_maintenance_status", new[] { "Cancelled", "Completed", "InProgress", "Scheduled" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vm_maintenance_type", new[] { "Inspection", "Repair", "Service" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vm_transmission", new[] { "Automatic", "Manual" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "vm_vehicle_status", new[] { "Active", "Inactive", "UnderMaintenance" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.CommandRequest", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.CommandRequest", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .ValueGeneratedOnAdd()
@@ -83,7 +77,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("command_request", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Maintenance", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.Maintenance", b =>
                 {
                     b.Property<Guid>("MaintenanceId")
                         .ValueGeneratedOnAdd()
@@ -125,14 +119,16 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
-                    b.Property<MaintenanceStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("vm_maintenance_status")
-                        .HasDefaultValue(MaintenanceStatus.Scheduled)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Scheduled")
                         .HasColumnName("status");
 
-                    b.Property<MaintenanceType>("Type")
-                        .HasColumnType("vm_maintenance_type")
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("type");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -147,14 +143,14 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
 
                     b.HasIndex("VehicleId", "SchoolId")
                         .IsUnique()
-                        .HasFilter("status = 'InProgress'::vm_maintenance_status");
+                        .HasFilter("status = 'InProgress'");
 
                     b.HasIndex("SchoolId", "VehicleId", "Status");
 
                     b.ToTable("maintenance", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.OutboxMessage", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.OutboxMessage", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .ValueGeneratedOnAdd()
@@ -224,7 +220,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("outbox_message", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.StateChangeOperation", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.StateChangeOperation", b =>
                 {
                     b.Property<Guid>("OperationId")
                         .ValueGeneratedOnAdd()
@@ -304,8 +300,8 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("release_operation_id");
 
-                    b.Property<VehicleStatus?>("ResultVehicleStatus")
-                        .HasColumnType("vm_vehicle_status")
+                    b.Property<string>("ResultVehicleStatus")
+                        .HasColumnType("text")
                         .HasColumnName("result_vehicle_status");
 
                     b.Property<string>("ResumeStatus")
@@ -346,7 +342,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("vehicle_state_change_operation", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.TeacherAssignment", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.TeacherAssignment", b =>
                 {
                     b.Property<Guid>("VehicleId")
                         .HasColumnType("uuid")
@@ -377,7 +373,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("vehicle_teacher_assignment", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Vehicle", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.Vehicle", b =>
                 {
                     b.Property<Guid>("VehicleId")
                         .ValueGeneratedOnAdd()
@@ -431,14 +427,16 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("school_id");
 
-                    b.Property<VehicleStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("vm_vehicle_status")
-                        .HasDefaultValue(VehicleStatus.Inactive)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Inactive")
                         .HasColumnName("status");
 
-                    b.Property<Transmission>("Transmission")
-                        .HasColumnType("vm_transmission")
+                    b.Property<string>("Transmission")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("transmission");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -455,7 +453,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("vehicle", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.VehicleCategory", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.VehicleCategory", b =>
                 {
                     b.Property<Guid>("VehicleId")
                         .HasColumnType("uuid")
@@ -475,7 +473,7 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("vehicle_supported_category", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.VehicleOperation", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.VehicleOperation", b =>
                 {
                     b.Property<Guid>("OperationId")
                         .ValueGeneratedOnAdd()
@@ -491,8 +489,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_user_id");
 
-                    b.Property<Channel>("Channel")
-                        .HasColumnType("vm_channel")
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("channel");
 
                     b.Property<string>("CommandName")
@@ -562,9 +561,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                     b.ToTable("vehicle_operation", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.CommandRequest", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.CommandRequest", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -572,9 +571,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Maintenance", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.Maintenance", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -582,9 +581,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.OutboxMessage", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.OutboxMessage", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -592,9 +591,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.StateChangeOperation", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.StateChangeOperation", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -602,9 +601,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.TeacherAssignment", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.TeacherAssignment", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -612,9 +611,9 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.VehicleCategory", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.VehicleCategory", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
@@ -622,16 +621,16 @@ namespace Vairas.VehicleManagement.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.VehicleManagement.Domain.VehicleOperation", b =>
+            modelBuilder.Entity("Vairas.VehicleManagement.Domain.Entities.VehicleOperation", b =>
                 {
-                    b.HasOne("Vairas.VehicleManagement.Domain.Vehicle", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Vehicle", null)
                         .WithMany()
                         .HasForeignKey("VehicleId", "SchoolId")
                         .HasPrincipalKey("VehicleId", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Vairas.VehicleManagement.Domain.Maintenance", null)
+                    b.HasOne("Vairas.VehicleManagement.Domain.Entities.Maintenance", null)
                         .WithMany()
                         .HasForeignKey("MaintenanceId", "VehicleId", "SchoolId")
                         .HasPrincipalKey("MaintenanceId", "VehicleId", "SchoolId")

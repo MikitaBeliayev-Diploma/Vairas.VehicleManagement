@@ -6,6 +6,7 @@ public sealed class VehicleOperationEntityTypeConfiguration : IEntityTypeConfigu
     {
         builder.ToTable(VehicleOperationMetadata.TableName);
         builder.HasKey(x => x.OperationId);
+        builder.Property(x => x.Channel).HasConversion<string>();
         builder.Property(x => x.CommandName).HasMaxLength(VehicleOperationMetadata.CommandNameMaxLength);
         builder.Property(x => x.RequestFingerprint).HasMaxLength(VehicleOperationMetadata.RequestFingerprintMaxLength);
         builder.Property(x => x.ActorService).HasMaxLength(VehicleOperationMetadata.ActorServiceMaxLength);

@@ -31,7 +31,7 @@ public sealed class PostgresEnvironment : IAsyncDisposable
     public VehicleDbContext Db(bool owner = false) =>
         new(
             new DbContextOptionsBuilder<VehicleDbContext>()
-                .UseVehicle(owner ? OwnerConnection : RuntimeConnection)
+                .UseNpgsql(owner ? OwnerConnection : RuntimeConnection)
                 .Options
         );
 

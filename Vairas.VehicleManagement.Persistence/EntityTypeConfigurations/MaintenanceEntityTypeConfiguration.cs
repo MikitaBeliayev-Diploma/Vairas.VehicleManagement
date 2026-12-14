@@ -19,12 +19,10 @@ public sealed class MaintenanceEntityTypeConfiguration : IEntityTypeConfiguratio
             x.Status,
         });
         // A vehicle has at most one maintenance in progress.
-        builder
-            .HasIndex(x => new { x.VehicleId, x.SchoolId })
-            .IsUnique()
-            .HasFilter("status = 'InProgress'::vm_maintenance_status");
+        builder.HasIndex(x => new { x.VehicleId, x.SchoolId }).IsUnique().HasFilter("status = 'InProgress'");
         builder.Property(x => x.Revision).IsConcurrencyToken().HasDefaultValue(1L);
-        builder.Property(x => x.Status).HasDefaultValue(MaintenanceStatus.Scheduled);
+        builder.Property(x => x.Type).HasConversion<string>();
+        builder.Property(x => x.Status).HasConversion<string>().HasDefaultValue(MaintenanceStatus.Scheduled);
         builder
             .HasOne<Vehicle>()
             .WithMany()

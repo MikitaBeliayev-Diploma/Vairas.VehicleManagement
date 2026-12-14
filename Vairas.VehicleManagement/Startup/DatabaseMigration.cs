@@ -8,7 +8,7 @@ public static class DatabaseMigration
         var connection = Environment.GetEnvironmentVariable("VAIRAS_MIGRATION_CONNECTION")
             ?? throw new InvalidOperationException("Supply VAIRAS_MIGRATION_CONNECTION.");
         await using var db = new VehicleDbContext(
-            new DbContextOptionsBuilder<VehicleDbContext>().UseVehicle(connection).Options
+            new DbContextOptionsBuilder<VehicleDbContext>().UseNpgsql(connection).Options
         );
         await db.Database.MigrateAsync();
         await db.Database.ExecuteSqlRawAsync(

@@ -5,7 +5,7 @@ public sealed class VehicleDbContextFactory : IDesignTimeDbContextFactory<Vehicl
     public VehicleDbContext CreateDbContext(string[] args) =>
         new(
             new DbContextOptionsBuilder<VehicleDbContext>()
-                .UseVehicle(
+                .UseNpgsql(
                     Environment.GetEnvironmentVariable("VAIRAS_MIGRATION_CONNECTION")
                         ?? "Host=localhost;Database=vairas_vehicle_management;Username=v_vehicle_management_migration"
                 )

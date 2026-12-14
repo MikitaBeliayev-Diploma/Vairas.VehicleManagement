@@ -27,6 +27,7 @@ public sealed class VehicleEntityTypeConfiguration : IEntityTypeConfiguration<Ve
         builder.Property(x => x.Manufacturer).HasMaxLength(VehicleMetadata.ManufacturerMaxLength);
         builder.Property(x => x.Model).HasMaxLength(VehicleMetadata.ModelMaxLength);
         builder.Property(x => x.Revision).IsConcurrencyToken().HasDefaultValue(1L);
-        builder.Property(x => x.Status).HasDefaultValue(VehicleStatus.Inactive);
+        builder.Property(x => x.Transmission).HasConversion<string>();
+        builder.Property(x => x.Status).HasConversion<string>().HasDefaultValue(VehicleStatus.Inactive);
     }
 }
