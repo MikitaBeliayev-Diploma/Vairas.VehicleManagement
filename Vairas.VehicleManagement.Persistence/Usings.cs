@@ -1,0 +1,14 @@
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.EntityFrameworkCore.Design;
+global using Microsoft.EntityFrameworkCore.Metadata.Builders;
+global using Microsoft.EntityFrameworkCore.Storage;
+global using Microsoft.Extensions.DependencyInjection;
+global using Npgsql;
+global using Npgsql.NameTranslation;
+global using Vairas.VehicleManagement.Business.Constants;
+global using Vairas.VehicleManagement.Business.Interfaces;
+global using Vairas.VehicleManagement.Business.Models;
+global using Vairas.VehicleManagement.Domain.Entities;
+global using Vairas.VehicleManagement.Domain.Metadata;
+global using Vairas.VehicleManagement.Persistence.DataAccess;
+global using Vairas.VehicleManagement.Persistence.Repositories;

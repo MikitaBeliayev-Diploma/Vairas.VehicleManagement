@@ -11,860 +11,6 @@
     }
   ],
   "paths": {
-    "/internal/v1/vehicles/{vehicleId}/scheduling-eligibility": {
-      "get": {
-        "tags": [
-          "InternalVehicles"
-        ],
-        "summary": "Return an exact resource snapshot and explicit durable gate capability to Scheduling.",
-        "operationId": "getSchedulingVehicleEligibility",
-        "parameters": [
-          {
-            "name": "vehicleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "branchId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "teacherId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SchedulingVehicleSnapshot"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "workloadBearer": [ ]
-          }
-        ]
-      }
-    },
-    "/internal/v1/vehicles/{vehicleId}/ownership": {
-      "get": {
-        "tags": [
-          "InternalVehicles"
-        ],
-        "summary": "Verify tenant ownership before acquiring a durable Scheduling block.",
-        "operationId": "getSchedulingVehicleOwnership",
-        "parameters": [
-          {
-            "name": "vehicleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleOwnershipSnapshot"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "workloadBearer": [ ]
-          }
-        ]
-      }
-    },
-    "/internal/v1/vehicles/{vehicleId}/eligibility": {
-      "get": {
-        "tags": [
-          "InternalVehicles"
-        ],
-        "summary": "Check current status, category, exact teacher authority and branch; this is not a booking.",
-        "operationId": "getVehicleEligibility",
-        "parameters": [
-          {
-            "name": "vehicleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "branchId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "teacherId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "workloadBearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/v1/vehicles/{vehicleId}/state-change-operations": {
-      "post": {
-        "tags": [
-          "VehicleOperations"
-        ],
-        "summary": "Persist a planned deactivation or activation Saga; accepted does not mean completed.",
-        "operationId": "requestVehicleStateChange",
-        "parameters": [
-          {
-            "name": "vehicleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "description": "8..128 printable ASCII characters, scoped by actor, school and command; changed payload conflicts.",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StateChangeRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StateChangeRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/StateChangeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted",
-            "headers": {
-              "Location": {
-                "description": "Authoritative operation status URL",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "Retry-After": {
-                "description": "Polling interval in seconds",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": [ ]
-          }
-        ]
-      }
-    },
-    "/api/v1/vehicles/{vehicleId}/state-change-operations/{operationId}": {
-      "get": {
-        "tags": [
-          "VehicleOperations"
-        ],
-        "summary": "Read the authoritative persisted state after acceptance or an uncertain client timeout.",
-        "operationId": "getVehicleStateChangeOperation",
-        "parameters": [
-          {
-            "name": "vehicleId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "operationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StateChangeResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": [ ]
-          }
-        ]
-      }
-    },
     "/api/v1/schools/{schoolId}/vehicles": {
       "get": {
         "tags": [
@@ -1883,6 +1029,860 @@
           }
         ]
       }
+    },
+    "/api/v1/vehicles/{vehicleId}/state-change-operations": {
+      "post": {
+        "tags": [
+          "VehicleOperations"
+        ],
+        "summary": "Persist a planned deactivation or activation Saga; accepted does not mean completed.",
+        "operationId": "requestVehicleStateChange",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8..128 printable ASCII characters, scoped by actor, school and command; changed payload conflicts.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateChangeRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateChangeRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "Authoritative operation status URL",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Polling interval in seconds",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/vehicles/{vehicleId}/state-change-operations/{operationId}": {
+      "get": {
+        "tags": [
+          "VehicleOperations"
+        ],
+        "summary": "Read the authoritative persisted state after acceptance or an uncertain client timeout.",
+        "operationId": "getVehicleStateChangeOperation",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/internal/v1/vehicles/{vehicleId}/scheduling-eligibility": {
+      "get": {
+        "tags": [
+          "InternalVehicles"
+        ],
+        "summary": "Return an exact resource snapshot and explicit durable gate capability to Scheduling.",
+        "operationId": "getSchedulingVehicleEligibility",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "teacherId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulingVehicleSnapshotResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workloadBearer": [ ]
+          }
+        ]
+      }
+    },
+    "/internal/v1/vehicles/{vehicleId}/ownership": {
+      "get": {
+        "tags": [
+          "InternalVehicles"
+        ],
+        "summary": "Verify tenant ownership before acquiring a durable Scheduling block.",
+        "operationId": "getSchedulingVehicleOwnership",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOwnershipSnapshotResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workloadBearer": [ ]
+          }
+        ]
+      }
+    },
+    "/internal/v1/vehicles/{vehicleId}/eligibility": {
+      "get": {
+        "tags": [
+          "InternalVehicles"
+        ],
+        "summary": "Check current status, category, exact teacher authority and branch; this is not a booking.",
+        "operationId": "getVehicleEligibility",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "teacherId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleEligibilityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ProblemDetails with stable code and correlationId; credentials and foreign resource details are concealed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workloadBearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2018,7 +2018,7 @@
           "NeedsRecovery"
         ]
       },
-      "SchedulingVehicleSnapshot": {
+      "SchedulingVehicleSnapshotResponse": {
         "required": [
           "vehicleId",
           "schoolId",
@@ -2300,7 +2300,7 @@
         },
         "description": "Bounded vehicle page with an exclusive UUID cursor."
       },
-      "VehicleOwnershipSnapshot": {
+      "VehicleOwnershipSnapshotResponse": {
         "required": [
           "vehicleId",
           "schoolId",
@@ -2439,13 +2439,13 @@
   },
   "tags": [
     {
-      "name": "InternalVehicles"
+      "name": "Vehicles"
     },
     {
       "name": "VehicleOperations"
     },
     {
-      "name": "Vehicles"
+      "name": "InternalVehicles"
     }
   ]
 }

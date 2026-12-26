@@ -1,27 +1,27 @@
-using Vairas.VehicleManagement.Business;
-using Vairas.VehicleManagement.Configuration;
-using Vairas.VehicleManagement.Middleware;
-using Vairas.VehicleManagement.Startup;
-
-if (args.Contains("--provision")) { await DatabaseProvisioning.ProvisionAsync(); return; }
-if (args.Contains("--migrate")) { await DatabaseMigration.MigrateAsync(); return; }
+if (args.Contains("--provision"))
+{
+    await DatabaseProvisioning.ProvisionAsync();
+    return;
+}
+if (args.Contains("--migrate"))
+{
+    await DatabaseMigration.MigrateAsync();
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
-
 builder.Logging.AddJsonLogging();
-builder.Services
-    .AddVehicleOptions(builder.Configuration)
-    .AddStrictJsonSerialization()
-    .AddExceptionHandling()
-    .AddOpenApiDocument()
-    .AddVehicleDatabase()
-    .AddVehicleServices()
-    .AddDependencyHttpClients()
-    .AddMessageBroker()
-    .AddBearerAuthentication()
-    .AddEntryAuthorization()
-    .AddServiceHealthChecks()
-    .AddServiceTelemetry(builder.Configuration);
+
+// A missing or blank connection string stops the service at startup, not at the first query.
+var connectionString = builder.Configuration.GetConnectionString(ConfigurationConstants.ConnectionStringName);
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        $"Connection string '{ConfigurationConstants.ConnectionStringName}' is not configured."
+    );
+}
+
+builder.Services.AddBusiness().AddPersistence(connectionString).AddApi(builder.Configuration);
 
 var app = builder.Build();
 
@@ -31,10 +31,15 @@ _ = app.Services.GetRequiredService<ICategoryCatalogue>();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
-app.UseStatusCodePages(status => status.HttpContext.WriteProblemAsync(status.HttpContext.Response.StatusCode, "HTTP_ERROR", "The request could not be completed."));
+app.UseStatusCodePages(context =>
+    context.HttpContext.WriteProblemAsync(
+        context.HttpContext.Response.StatusCode,
+        ApiErrorCodes.HttpError,
+        ApiConstants.RequestNotCompletedTitle
+    )
+);
 app.UseAuthentication();
-// A token delegated to the assistant may only read the school's vehicle list (ReadPreviewV1, get_school_resources).
-app.Use((http, next) => Vairas.Delegation.ReadPreviewDelegation.EnforceAsync(http, next, "vehicle-management"));
+app.UseMiddleware<ReadPreviewDelegationMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapServiceHealthChecks();
