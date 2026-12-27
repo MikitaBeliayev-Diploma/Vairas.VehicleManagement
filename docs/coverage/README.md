@@ -1,18 +1,18 @@
 # Vairas.VehicleManagement — code coverage
 
-**Line coverage 81.41 %** (1213/1490 executable lines), branch coverage 65.51 % — threshold 70 % **met**. Generated 2026-11-25.
+**Line coverage 86.09 %** (2742/3185 executable lines), branch coverage 62.57 % — threshold 70 % **met**. Generated 2026-12-27.
 
 | Assembly | Line % | Lines | Branch % |
 |---|---:|---:|---:|
-| Vairas.VehicleManagement | 65.53 | 424/647 | 49.17 |
-| Vairas.VehicleManagement.Business | 93.76 | 616/657 | 75.43 |
-| Vairas.VehicleManagement.Domain | 50.0 | 1/2 | 100.0 |
-| Vairas.VehicleManagement.Persistance | 93.48 | 172/184 | 85.29 |
+| Vairas.VehicleManagement | 70.68 | 1022/1446 | 36.8 |
+| Vairas.VehicleManagement.Business | 99.68 | 1228/1232 | 96.88 |
+| Vairas.VehicleManagement.Domain | 99.14 | 115/116 | 90.48 |
+| Vairas.VehicleManagement.Persistence | 96.42 | 377/391 | 80.0 |
 
 ## How it was measured
 
 - Tool: coverlet (`XPlat Code Coverage`) driven by `Backend/local/coverage.py`; settings `Vairas.VehicleManagement/coverage.runsettings` (migrations and test assemblies excluded).
-- Test projects: `Vairas.VehicleManagement.Tests`; line hits of all test projects of the service are merged (maximum per line), so shared code is never counted twice.
+- Test projects: `Vairas.VehicleManagement.Business.Tests`, `Vairas.VehicleManagement.Domain.Tests`, `Vairas.VehicleManagement.Tests`; line hits of all test projects of the service are merged (maximum per line), so shared code is never counted twice.
 - Filter: `TestCategory!=Broker`. Broker tests need the Service Bus emulator and are executed (and passed) separately by `local/test_all.py`.
 - The numbers are measured line coverage, not a statement about functional completeness; acceptance status is tracked in `Verification/ba-traceability.md` of the project workspace.
 
@@ -31,11 +31,11 @@ py -3 local/coverage.py --services Vairas.VehicleManagement --filter "TestCatego
 
 | File | Line % | Lines |
 |---|---:|---:|
-| `Vairas.VehicleManagement.Business/VehicleService.VehicleSchedulingReads.cs` | 0.0 | 0/10 |
-| `Workers/ServiceBusPublisher.cs` | 0.0 | 0/31 |
-| `Startup/DatabaseMigration.cs` | 0.0 | 0/7 |
-| `Startup/DatabaseProvisioning.cs` | 0.0 | 0/25 |
-| `Integrations/DependencyCorrelationHandler.cs` | 0.0 | 0/9 |
-| `Integrations/DependencyTransport.cs` | 0.0 | 0/25 |
-| `Integrations/SchedulingGate.cs` | 0.0 | 0/53 |
-| `Integrations/SchoolAuthorityClient.cs` | 0.0 | 0/2 |
+| `Security/ConfirmedActions/LessonActions.cs` | 0.0 | 0/61 |
+| `Startup/DatabaseMigration.cs` | 0.0 | 0/11 |
+| `Startup/DatabaseProvisioning.cs` | 0.0 | 0/58 |
+| `Vairas.VehicleManagement.Domain/Entities/Maintenance.cs` | 0.0 | 0/1 |
+| `Vairas.VehicleManagement.Persistence/DataAccess/VehicleDbContextFactory.cs` | 0.0 | 0/10 |
+| `Workers/ServiceBusEventPublisher.cs` | 0.0 | 0/45 |
+| `Security/Delegation/ReadPreviewDelegation.cs` | 8.43 | 7/83 |
+| `Workers/WorkQueueWorker.cs` | 18.33 | 11/60 |
